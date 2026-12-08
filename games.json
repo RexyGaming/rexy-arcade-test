@@ -1,0 +1,239 @@
+[
+  {
+    "id": "figure-eight",
+    "title": "Rexy Racer — Figure Eight",
+    "description": "Go figure.",
+    "thumb": "art/figure-eight.png",
+    "url": "games/racer/index.html?level=figure-eight",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "five-point-star",
+    "title": "Rexy Racer — Five-Point Star",
+    "description": "Be the star you've always wanted to be.",
+    "thumb": "art/five-point-star.png",
+    "url": "games/racer/index.html?level=five-point-star",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "cloud",
+    "title": "Rexy Racer — Cloud",
+    "description": "This cloud has no silver lining. ",
+    "thumb": "art/cloud.png",
+    "url": "games/racer/index.html?level=cloud",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "rexy-racer-aco",
+    "title": "Rexy Racer — ACO Logo",
+    "description": "Steady-hand time trial. Follow the track, don't touch the walls.",
+    "credit": "Original Unreal game by Koen Ebeling",
+    "thumb": "art/rexy-racer-aco.png",
+    "url": "games/racer/index.html?level=rexy-racer-aco",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "rexy-logo",
+    "title": "Rexy Racer — Rexy Logo",
+    "description": "Trace the Rexy maze end to end. Same rules, tighter turns, dead ends to avoid.",
+    "credit": "Maze from the Rexy Gaming logo",
+    "thumb": "art/rexy-logo.png",
+    "url": "games/racer/index.html?level=rexy-logo",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "tiny-tape-logo",
+    "title": "Rexy Racer — Tiny Tape Logo",
+    "description": "The tape might be tiny, but the level is not! ",
+    "thumb": "art/tiny-tape-logo.png",
+    "url": "games/racer/index.html?level=tiny-tape-logo",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "league-one",
+    "title": "Rexy Racer — League One",
+    "description": "Ten laps of a figure of eight, over the bridge one way and under it the other.",
+    "url": "games/racer/index.html?level=league-one",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
+    ],
+    "board": {
+      "control": "wheels",
+      "note": "The League board opens on the hand-wheels filter: a League time is a hand-wheel time. Every control is still there in the dropdown."
+    },
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "pea-shooter-kitchen",
+    "title": "Pea Shooter — Monday Morning",
+    "description": "Knock everything off the kitchen worktops before the clock runs out. Mind the microwave.",
+    "thumb": "art/pea-shooter-kitchen.webp",
+    "url": "games/pea-shooter/index.html",
+    "inputs": [
+      "mouse",
+      "gamepad",
+      "touchscreen",
+      "keyboard",
+      "rexy_wheels"
+    ],
+    "score": {
+      "type": "money",
+      "note": "The damage bill in whole pounds."
+    },
+    "bonuses": [
+      "cupboard",
+      "freezer",
+      "window",
+      "feeder",
+      "bulb",
+      "swing",
+      "toaster",
+      "microwave"
+    ],
+    "status": "live"
+  },
+  {
+    "id": "pea-shooter-ruby",
+    "title": "Pea Shooter — Ruby's Room",
+    "description": "A six-year-old's bedroom: dolls on every wall, a doll's house to shoot open and a space hopper with a mind of its own.",
+    "thumb": "art/pea-shooter-ruby.webp",
+    "url": "games/pea-shooter/index.html?level=ruby",
+    "inputs": [
+      "mouse",
+      "gamepad",
+      "touchscreen",
+      "keyboard",
+      "rexy_wheels"
+    ],
+    "score": {
+      "type": "money",
+      "note": "The damage bill in whole pounds."
+    },
+    "bonuses": [
+      "dollhouse",
+      "dolls",
+      "curtains",
+      "bulb",
+      "swing",
+      "bunting",
+      "mirror",
+      "panes",
+      "poster",
+      "slime",
+      "drawers",
+      "picnic",
+      "chairs",
+      "shelf",
+      "snowman",
+      "dress",
+      "ceiling",
+      "castle",
+      "stool",
+      "electric",
+      "posterfire"
+    ],
+    "status": "live"
+  },
+  {
+    "id": "pea-shooter-bedroom",
+    "title": "Pea Shooter — Kevin's Bedroom",
+    "description": "A neon-lit gamer den. Clear the shelves, the desk and the bed, if you can see them in the dark.",
+    "thumb": "art/pea-shooter-bedroom.webp",
+    "url": "games/pea-shooter/index.html?level=bedroom",
+    "inputs": [
+      "mouse",
+      "gamepad",
+      "touchscreen",
+      "keyboard",
+      "rexy_wheels"
+    ],
+    "score": {
+      "type": "money",
+      "note": "The damage bill in whole pounds."
+    },
+    "bonuses": [
+      "tv",
+      "fishbowl",
+      "computer",
+      "bulb",
+      "swing",
+      "blinds",
+      "posters",
+      "guitar",
+      "riff",
+      "neon",
+      "slushie",
+      "fan",
+      "drawer",
+      "soaked"
+    ],
+    "status": "live"
+  }
+]
