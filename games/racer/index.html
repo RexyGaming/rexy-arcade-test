@@ -114,13 +114,15 @@
   .carpick .car.iso.on{box-shadow:0 0 0 3px rgba(79,143,203,.28)}
   .carpick .car:hover{opacity:.9; transform:scale(1.06)}
   .carpick .car.on{opacity:1; border-color:#4f8fcb; box-shadow:0 0 0 3px rgba(79,143,203,.28); transform:scale(1.06)}
-  /* A car nobody has unlocked yet shows nothing of itself - not a silhouette,
-     not a name, not a stat. Just a padlock and the fact that it is there. */
-  .carpick .car.locked{opacity:1; cursor:default; border-radius:12px; aspect-ratio:1;
-    display:flex; align-items:center; justify-content:center; line-height:1;
+  /* A car nobody has unlocked yet is greyed out behind a padlock: enough of it
+     shows through to be a clue, not enough to be the car. */
+  .carpick .car.locked{opacity:1; cursor:default; position:relative; border-radius:12px;
     background:rgba(31,66,102,.07); border:2px dashed rgba(31,66,102,.20)}
   .carpick .car.locked:hover{opacity:1; transform:none}
-  .carpick .car.locked span{font-size:19px; opacity:.42; filter:grayscale(1)}
+  .carpick .car.locked img{filter:grayscale(1) contrast(.8); opacity:.52}
+  .carpick .car.locked .lock{position:absolute; inset:0; display:flex; line-height:1;
+    align-items:center; justify-content:center; font-size:20px; font-style:normal;
+    text-shadow:0 1px 3px rgba(242,246,251,.9), 0 0 6px rgba(242,246,251,.8)}
   .carpick .lockline{text-align:center; font-size:11px; letter-spacing:.1em;
     text-transform:uppercase; color:#8390a0; margin:-2px 0 9px}
   .carname{font-weight:700; font-size:17px; text-align:center}
@@ -134,6 +136,15 @@
   .setuphead{text-align:center; margin:2px 0 10px}
   .setuphead .lvname{font:800 21px/1.2 var(--rxp-font,inherit); color:#1b232d; letter-spacing:.2px}
   .setuphead .sub{font-size:13px; color:#5d6b7a; margin-top:2px}
+  .namerow{display:grid; gap:9px; margin:0 0 10px; grid-template-columns:1fr}
+  .namerow:has(.p2){grid-template-columns:1fr 1fr}
+  .namerow .pn{display:flex; align-items:center; gap:7px; padding:5px 9px;
+                border:2px solid rgba(0,0,0,.10); border-radius:11px; background:rgba(0,0,0,.03)}
+  .namerow .pn b{font-size:12px; letter-spacing:.5px; opacity:.7; flex:0 0 auto}
+  .namerow .pn input{flex:1 1 auto; min-width:0; width:100%; border:0; background:none; padding:2px 0;
+                font:700 15px/1.2 var(--rxp-font,inherit); color:#1b232d; outline:none}
+  .namerow .pn.p1{border-color:rgba(215,52,44,.35)}
+  .namerow .pn.p2{border-color:rgba(79,143,203,.35)}
   .whorow{display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:0 0 10px}
   .whorow .who{display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 6px;
                 border:2px solid rgba(0,0,0,.10); border-radius:11px; background:rgba(0,0,0,.03);
@@ -145,7 +156,8 @@
   .carpick .car{position:relative}
   .carpick .car .pnum{position:absolute; left:50%; bottom:-3px; transform:translateX(-50%);
                        font-style:normal; font-weight:800; font-size:10px; letter-spacing:.4px;
-                       padding:1px 6px; border-radius:99px; color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3)}
+                       padding:1px 6px; border-radius:99px; color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3);
+                       max-width:92%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .carpick .car .pnum.p1{background:#d7342c}
   .carpick .car .pnum.p2{background:#4f8fcb}
   .carpick .car.taken{opacity:.42; cursor:not-allowed}
@@ -369,8 +381,11 @@ function buildArrows(){
   const n=Math.max(2, Math.round(PATH.total/ARROW_CFG.gap));
   for(let k=0;k<n;k++){
     const at=pathPoint(PATH.total*k/n);
-    // never paint one where it would be hidden under a bridge deck anyway
-    if(DECKS.some(D=>Math.abs(arcDelta(PATH.total*k/n, D.under))<D.reach)) continue;
+    // never paint one the deck is going to cover: the tunnel below it, and the
+    // whole length of road it carries over the top
+    const at_s=PATH.total*k/n;
+    if(DECKS.some(D=>Math.abs(arcDelta(at_s, D.under))<D.bore
+                  || Math.abs(arcDelta(at_s, D.over ))<D.reach)) continue;
     ARROWS.push({ x:at.x, y:at.y, c:Math.cos(at.heading), s:Math.sin(at.heading) });
   }
 }
@@ -439,6 +454,62 @@ function prepareGeometry(){
   buildRumble();        // these two only happen in League, which is settled above
   buildArrows();        // ...and arrows come after the decks, so none is painted
                         //    where a deck would cover it anyway
+  buildStartArrow();
+  shareOutFurniture();
+}
+// ---------- the arrow on the start line ----------
+// The road arrows say which way round the lap goes, but the first one may be a
+// long way off, and the one thing nobody should have to guess is which way to
+// set off. So the start gets one of its own, bigger and brighter, just ahead of
+// the line.
+let START_ARROW=null;
+function buildStartArrow(){
+  START_ARROW=null;
+  if(!IS_LEAGUE || !PATH || !TRACK) return;
+  const at=pathAt(TRACK.start[0], TRACK.start[1], null);
+  if(!at) return;
+  const q=pathPoint(at.s + PATH.w*1.05);
+  START_ARROW={ x:q.x, y:q.y, c:Math.cos(q.heading), s:Math.sin(q.heading) };
+}
+function drawStartArrow(){
+  const A=START_ARROW; if(!A) return;
+  const L=PATH.w*0.62, half=PATH.w*0.26, back=L*0.44;
+  ctx.save(); worldTransform();
+  ctx.translate(A.x, A.y); ctx.rotate(Math.atan2(A.s, A.c));
+  ctx.beginPath();
+  ctx.moveTo(L/2, 0); ctx.lineTo(-L/2, -half);
+  ctx.lineTo(-L/2+back, 0); ctx.lineTo(-L/2, half); ctx.closePath();
+  ctx.fillStyle='rgba(255,255,255,.80)'; ctx.fill();
+  ctx.lineJoin='round'; ctx.lineWidth=7;
+  ctx.strokeStyle='rgba(246,190,26,.85)'; ctx.stroke();
+  ctx.restore();
+}
+// ---------- furniture at a crossing ----------
+// A flat world has one storey, so the tyres and barrels lining the road below
+// are also standing in the middle of the bridge - and the deck paints over
+// them, so a car on the bridge is stopped dead by something it cannot see.
+//
+// Two rules sort it out, and both only ever apply inside a crossing:
+//   - a piece belongs to the road it is nearest, and only cars on that road
+//     can hit it;
+//   - a piece standing in its own road rather than lining it is not a hazard at
+//     all. Nothing at a crossing should be in the racing line, and a car coming
+//     over the bridge cannot see what is under the deck to avoid it anyway.
+// Everywhere else on the course furniture is just furniture, as it always was.
+function shareOutFurniture(){
+  if(!W || !W.L) return;
+  for(const o of W.L.obstacles) o.deck=null;
+  if(!DECKS.length) return;
+  const half=PATH.w*(0.5+UNDER_GRASS), clear=PATH.w*0.5+12;
+  for(const o of W.L.obstacles){
+    for(const D of DECKS){
+      const du=nearLine(D.underLine, o.x, o.y), dv=nearLine(D.overLine, o.x, o.y);
+      if(du>half && dv>half) continue;         // nowhere near this crossing
+      const below=du<=dv;                      // nearer the road below: it is down there
+      o.deck = (below?du:dv) < clear ? 'clear' : below;
+      break;
+    }
+  }
 }
 
 let DPR=1;
@@ -564,6 +635,10 @@ function startRun(n){
   S=PS[0];
   armGhost(n);
   showHud();
+  // The board in the arcade should be the board this run is going on, from the
+  // first corner rather than from the finish.
+  try{ window.parent.postMessage({ type:'rexy:control', id:GAME_ID,
+                                   control:defaultControl(0) }, location.origin); }catch(e){}
 }
 function startDeath(){
   playDeath();
@@ -614,6 +689,12 @@ let CAR_IMG={};                     // src -> Image
 // One car each. Two players have to drive different ones, so the pair is kept
 // together and the picker refuses a car the other player is already holding.
 let carIds=[store.get('rexyCar',''), store.get('rexyCar2','')];
+// Who is driving. Typed on the setup card before the race rather than asked for
+// afterwards, so the name is on the car you are choosing and on the board after
+// it - and so two people at one machine can tell their runs apart.
+let pNames=[store.get('rexyP1', store.get('rexyLastName','')), store.get('rexyP2','')];
+const pName  = i => (pNames[i]||'').trim();
+const pShort = i => pName(i) || ('P'+(i+1));
 function setCar(i, id){
   if(!carFree(id)) return false;            // locked, or no such car
   if(carIds[1-i]===id) return false;        // taken by the other player
@@ -728,7 +809,7 @@ function packGhost(p, total){
   const car=carFor(p.i);
   return { v:GHOST_V, level:LEVEL_ID, hz:GHOST_HZ, time:+total.toFixed(2),
            laps:IS_LEAGUE?TRACK.laps:1, x0:r.pts[0], y0:r.pts[1], d:d,
-           car:car?car.id:'', name:store.get('rexyLastName',''),
+           car:car?car.id:'', name:pName(p.i)||store.get('rexyLastName',''),
            control:'', when:Date.now() };
 }
 function unpackGhost(g){
@@ -858,11 +939,160 @@ function takeChallenge(packed, who, quiet){
   setupGhost='board';
   if(!quiet) toast('Challenging '+(CHALLENGE_OF||'the board')+' \u2014 '+g.time.toFixed(2)+'s');
   // if the setup card is open, it is showing the old list
-  if(setupFor && (rp.state==='menu'||rp.state==='over')) rp.showCard(setupCard(), onSetup);
+  if(setupFor && (rp.state==='menu'||rp.state==='over')) redrawSetup();
   try{ window.parent.postMessage({ type:'rexy:challenged', id:GAME_ID,
                                    name:CHALLENGE_OF, time:g.time }, location.origin); }catch(e){}
   return true;
 }
+
+// ===================== SPECTATOR =====================
+// Watching somebody else's lap instead of racing it. The recording is the same
+// one Challenge uses - a time on the board carries the lap that set it - but
+// here nobody is driving: the camera is yours, the lap plays itself, and you
+// move the frame around the course the way you would steer.
+let SPEC=null, GHOST_WAS=null;
+const specKeys={ in:false, out:false };
+function specFit(){
+  const b=MINI_B||B;
+  return Math.min(cv.width/Math.max(1,b.x1-b.x0), cv.height/Math.max(1,b.y1-b.y0));
+}
+function startSpectate(packed, who){
+  const g=unpackGhost(packed);
+  if(!g){ toast('That time has no lap recorded with it.'); return false; }
+  if(packed.level && packed.level!==LEVEL_ID){
+    toast('That time was set on a different course.'); return false;
+  }
+  if(!SPEC) GHOST_WAS=GHOST;
+  GHOST=g;
+  SPEC={ who:(who||g.name||'').slice(0,24), t:0, cx:g.pts[0], cy:g.pts[1],
+         cs:Math.max(specFit(), playScale(0)*0.55), hint:7, follow:true };
+  PS[0].phase='running'; PS[0].elapsed=0;
+  rp.hideCard();
+  rp.state='play';
+  showHud();
+  return true;
+}
+function endSpectate(){
+  if(!SPEC) return;
+  SPEC=null;
+  GHOST=GHOST_WAS; GHOST_WAS=null;
+  specKeys.in=specKeys.out=false;
+  PS[0].phase='menu';
+  showHud();
+}
+// Zoom is on the buttons a Rexy game puts shoot and aim on, read straight off
+// the pad: this game declares no buttons of its own - the wheels are
+// everything - so there is nothing configured to ask.
+function specZoom(){
+  let z=0;
+  for(const pad of [...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)){
+    const v=i=>{ const b=pad.buttons[i]; return b ? (b.value || (b.pressed?1:0)) : 0; };
+    z += v(7)+v(5)+v(0);                       // right trigger / bumper / A: closer in
+    z -= v(6)+v(4)+v(1);                       // left  trigger / bumper / B: further out
+  }
+  if(specKeys.in)  z+=1;
+  if(specKeys.out) z-=1;
+  return Math.max(-1, Math.min(1, z));
+}
+function specFrame(dt, inp){
+  const G=GHOST;
+  SPEC.t+=dt;
+  if(G && SPEC.t > G.n/G.hz + 1.2) SPEC.t=0;   // round again, after a beat on the line
+  if(SPEC.hint>0) SPEC.hint-=dt;
+  // zoom first, so a pan at the new zoom moves the frame by what you can see
+  const z=specZoom();
+  if(z) SPEC.cs=Math.max(specFit()*0.9, Math.min(playScale(0)*1.8, SPEC.cs*Math.exp(z*1.4*dt)));
+  // and the frame moves on the same inputs the car would: whatever each player
+  // has set up for the race, either of them can take it. Until somebody does,
+  // the frame stays with the car - press Spectate and you are watching the lap,
+  // not hunting for it.
+  const k=playScale(0)/SPEC.cs;
+  let moved=0;
+  for(const e of inp){
+    if(!e.move.x && !e.move.y) continue;
+    moved=1; SPEC.cx+=e.move.x*k; SPEC.cy+=e.move.y*k;
+  }
+  if(moved) SPEC.follow=false;
+  else if(SPEC.follow){
+    const g=ghostAt(SPEC.t);
+    if(g){ SPEC.cx+=(g.x-SPEC.cx)*Math.min(1,dt*6); SPEC.cy+=(g.y-SPEC.cy)*Math.min(1,dt*6); }
+  }
+  const b=B;
+  SPEC.cx=Math.max(b.x0, Math.min(b.x1, SPEC.cx));
+  SPEC.cy=Math.max(b.y0, Math.min(b.y1, SPEC.cy));
+  PS[0].elapsed=SPEC.t;
+}
+function drawSpec(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0d1015'; ctx.fillRect(0,0,cv.width,cv.height);
+  S=PS[0];
+  view.ox=0; view.oy=0; view.w=cv.width; view.h=cv.height;
+  cam.x=S.cx=SPEC.cx; cam.y=S.cy=SPEC.cy; cam.s=S.cs=SPEC.cs;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0,0,cv.width,cv.height); ctx.clip();
+  drawView();
+  ctx.restore();
+  drawCross();
+}
+// The crosshairs in the middle of the frame: where you are pointing, not where
+// anybody is driving.
+function drawCross(){
+  const x=cv.width/2, y=cv.height/2, r=15*DPR, g=5*DPR;
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.lineCap='round';
+  for(const [w,c] of [[4*DPR,'rgba(13,16,21,.55)'],[1.6*DPR,'rgba(255,255,255,.92)']]){
+    ctx.strokeStyle=c; ctx.lineWidth=w;
+    ctx.beginPath();
+    ctx.moveTo(x-r,y); ctx.lineTo(x-g,y); ctx.moveTo(x+g,y); ctx.lineTo(x+r,y);
+    ctx.moveTo(x,y-r); ctx.lineTo(x,y-g); ctx.moveTo(x,y+g); ctx.lineTo(x,y+r);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y,r*0.42,0,Math.PI*2); ctx.stroke();
+  }
+  // who you are watching, and how far through their lap they are
+  const G=GHOST, total=G?G.time:0;
+  const line=(SPEC.who?SPEC.who+' \u2014 ':'')+Math.min(SPEC.t,total).toFixed(2)+'s of '+total.toFixed(2)+'s';
+  ctx.font='700 '+Math.round(15*DPR)+'px system-ui, sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  const w=ctx.measureText(line).width+26*DPR, h=28*DPR, bx=x-w/2, by=10*DPR;
+  ctx.fillStyle='rgba(13,16,21,.62)';
+  ctx.beginPath(); ctx.roundRect(bx,by,w,h,h/2); ctx.fill();
+  ctx.fillStyle='#e8eef7'; ctx.fillText(line, x, by+6*DPR);
+  if(SPEC.hint>0){
+    ctx.globalAlpha=Math.min(1,SPEC.hint);
+    ctx.font='600 '+Math.round(12*DPR)+'px system-ui, sans-serif';
+    ctx.fillStyle='rgba(232,238,247,.85)';
+    ctx.fillText('Wheels move the frame \u00b7 triggers zoom \u00b7 Esc to stop watching',
+                 x, by+h+8*DPR);
+    ctx.globalAlpha=1;
+  }
+  if(!SPEC.follow){
+    ctx.font='600 '+Math.round(11*DPR)+'px system-ui, sans-serif';
+    ctx.fillStyle='rgba(232,238,247,.55)';
+    ctx.fillText('free camera', x, by+h+8*DPR+(SPEC.hint>0?16*DPR:0));
+  }
+  ctx.restore();
+}
+// Escape stops watching rather than pausing a replay: the kit's own Escape puts
+// up the pause card, so this one has to get there first.
+document.addEventListener('keydown', e=>{
+  if(!SPEC || e.code!=='Escape') return;
+  e.stopImmediatePropagation();
+  rp.menu();
+}, true);
+addEventListener('keydown', e=>{
+  if(!SPEC) return;
+  if(e.key==='+'||e.key==='='||e.key==='PageUp')   specKeys.in=true;
+  if(e.key==='-'||e.key==='_'||e.key==='PageDown') specKeys.out=true;
+});
+addEventListener('keyup', e=>{
+  if(e.key==='+'||e.key==='='||e.key==='PageUp')   specKeys.in=false;
+  if(e.key==='-'||e.key==='_'||e.key==='PageDown') specKeys.out=false;
+});
+addEventListener('wheel', e=>{
+  if(!SPEC) return;
+  SPEC.cs=Math.max(specFit()*0.9, Math.min(playScale(0)*1.8, SPEC.cs*Math.exp(-e.deltaY*0.0012)));
+}, {passive:true});
 
 // The quickest lap on the board, armed without anybody asking. Quiet about it:
 // it is the ordinary state of a League course, not an event.
@@ -899,7 +1129,6 @@ function armGhost(n){
   // League is ghost racing by definition - two players never touch, so neither
   // can shove the other off and both times stand up on the board.
   SOLID = IS_LEAGUE ? false : !(ghostOn && n>1);
-  if(GHOST){ GHOST.at=null; GHOST.ai=0; GHOST.ax=0; GHOST.ay=0; }
   ghostNote=''; ghostSavedAs=null;
   for(const p of PS){ p.gi=0; p.gap=null; }
 }
@@ -947,30 +1176,16 @@ function updateGap(p){
 
 // The ghost rides under the live Clappys: it is not solid, and it must never
 // hide the one you are steering.
-// Where the ghost is round the course. It is a replay, not a drive, so it is
-// tracked rather than driven: the same windowed walk a car gets, anchored on
-// where the ghost was a moment ago, which is what keeps it on the right branch
-// of a crossover.
-function ghostArc(G, g){
-  if(!PATH) return null;
-  if(G.at==null || g.i < G.ai){            // first frame, or the replay restarted
-    const first=pathAt(g.x, g.y, null);
-    G.at = first ? first.s : null; G.ax=g.x; G.ay=g.y; G.ai=g.i;
-    return G.at;
-  }
-  const o={px:g.x, py:g.y, ppx:G.ax, ppy:G.ay, s:G.at};
-  trackPath(o);
-  G.at=o.s; G.ax=g.x; G.ay=g.y; G.ai=g.i;
-  return G.at;
-}
 function drawGhost(under){
   const G=GHOST, p=S;
   if(!G || p.phase==='menu' || p.phase==='loading') return;
   const g=ghostAt(p.elapsed);
   if(!g) return;
-  if(under!==undefined && underDeck(ghostArc(G, g), g.x, g.y)!==under) return;
+  if(under!==undefined && underDeck(g.x, g.y, g.heading)!==under) return;
   const x=SX(g.x), y=SY(g.y), d=CFG.markerR*2*cam.s;
-  const fade=g.done ? 0.4 : 1;
+  // Racing a ghost, it is a thing in the corner of your eye and stays out of
+  // the way. Watching one, it is the whole point, so it comes right up.
+  const fade=(g.done ? 0.4 : 1) * (SPEC ? 1.45 : 1);
   ctx.save();
   // the line it drove, the last second of it, fading out behind
   const back=Math.max(0, g.i-G.hz);
@@ -979,11 +1194,11 @@ function drawGhost(under){
     ctx.moveTo(SX(G.pts[back*2]), SY(G.pts[back*2+1]));
     for(let k=back+1;k<=g.i;k++) ctx.lineTo(SX(G.pts[k*2]), SY(G.pts[k*2+1]));
     ctx.lineTo(x,y);
-    ctx.strokeStyle='rgba(126,196,255,'+(0.22*fade).toFixed(3)+')';
+    ctx.strokeStyle='rgba(126,196,255,'+Math.min(0.5,0.22*fade).toFixed(3)+')';
     ctx.lineWidth=Math.max(2, d*0.34); ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.stroke();
   }
-  ctx.globalAlpha=0.6*fade;
+  ctx.globalAlpha=Math.min(1,0.6*fade);
   ctx.beginPath(); ctx.arc(x,y,d*0.70,0,Math.PI*2);
   ctx.fillStyle='rgba(126,196,255,.18)'; ctx.fill();
   ctx.beginPath(); ctx.arc(x,y,d*0.58,0,Math.PI*2);
@@ -991,7 +1206,7 @@ function drawGhost(under){
   ctx.setLineDash([d*0.20, d*0.15]); ctx.stroke(); ctx.setLineDash([]);
   const gcar = G.car && carById(G.car);
   if(carDrawable(gcar)){
-    ctx.globalAlpha=0.70*fade;
+    ctx.globalAlpha=Math.min(1,0.70*fade);
     drawCarToken(gcar, x, y, d, g.heading);
     ctx.beginPath(); ctx.arc(x,y,d*0.5,0,Math.PI*2);
     ctx.strokeStyle='rgba(160,214,255,.95)'; ctx.lineWidth=Math.max(1.5,d*0.05);
@@ -1013,7 +1228,7 @@ function drawGhost(under){
     if(flip) a = a>0 ? a-Math.PI : a+Math.PI;
     ctx.save();
     ctx.translate(x,y); ctx.rotate(a); if(flip) ctx.scale(-1,1);
-    ctx.globalAlpha=0.55*fade;
+    ctx.globalAlpha=Math.min(1,0.55*fade);
     ctx.drawImage(im, fi*F, 0, F, F, -d/2, -d/2, d, d);
     ctx.restore();
   }
@@ -1375,19 +1590,110 @@ let setupFor=0;          // how many players the card is being filled in for
 let setupWho=0;          // which player is choosing right now
 let setupGhost=null;     // which ghost a 1P race is chasing: an id from ghostOptions
 
+// A name box for each player who is racing. Kept out of the redraw loop: typing
+// in it patches the badges on the card rather than rebuilding the card, because
+// rebuilding would take the cursor away mid-word.
+function nameRow(){
+  let h='<div class="namerow">';
+  for(let i=0;i<setupFor;i++)
+    h+='<label class="pn p'+(i+1)+'"><b>P'+(i+1)+'</b>'
+      +'<input type="text" class="pname" data-i="'+i+'" maxlength="16" '
+      +'placeholder="Player '+(i+1)+'" value="'+esc(pNames[i]||'')+'" '
+      +'autocomplete="off" spellcheck="false"></label>';
+  return h+'</div>';
+}
+function wireSetup(){
+  const card=document.getElementById('card'); if(!card) return;
+  card.querySelectorAll('input.pname').forEach(el=>{
+    el.oninput=()=>{
+      const i=+el.dataset.i;
+      pNames[i]=el.value;
+      store.set(i?'rexyP2':'rexyP1', el.value);
+      card.querySelectorAll('.pnum.p'+(i+1)).forEach(b=> b.textContent=pShort(i));
+      const w=card.querySelector('.who.p'+(i+1)+' b'); if(w) w.textContent=pShort(i);
+    };
+  });
+}
+// ---------- picking a car with the controller ----------
+// The kit's own card navigation reads a standard pad's sticks and d-pad, which
+// is no use to somebody on the Rexy Wheels with their axes bound by hand. So
+// each player steers their own pick with whatever they have set up for the
+// race, and landing on a car is choosing it - there is no button to press after
+// it, because a racing car has no buttons.
+const NAV_ON=0.45, NAV_FIRST=0.34, NAV_REPEAT=0.16;
+let navT=[0,0], navWas=[0,0];
+function padsOf(c){
+  const all=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean);
+  return c.pad===-1 ? all : all.filter(q=>q.index===c.pad);
+}
+// How far this player is pushing, on whichever of their own axes has moved
+// furthest from rest. One number: a car grid only ever needs next and previous.
+function menuPush(i){
+  const c = rp.cfg && rp.cfg.p[i];
+  if(!c || c.device!=='gamepad') return 0;
+  let v=0;
+  const take = x => { if(Math.abs(x)>Math.abs(v)) v=x; };
+  for(const pad of padsOf(c)){
+    if(c.stick==='axes'){                     // axes the player bound: wheels, usually
+      const dz=c.axes.dz||{};
+      for(const n of ['x','y']){
+        const k=c.axes[n]; if(k==null) continue;
+        const raw=Math.max(-1,Math.min(1,pad.axes[k]||0)), b=dz[n]||0;
+        if(Math.abs(raw)>b+NAV_ON) take(raw);
+      }
+    } else {
+      const pairs = c.stick==='right' ? [2,3] : c.stick==='any' ? [0,1,2,3] : [0,1];
+      for(const k of pairs) if(Math.abs(pad.axes[k]||0)>NAV_ON) take(pad.axes[k]);
+    }
+    // the d-pad, where a pad puts it somewhere standard
+    for(const [k,d] of [[12,-1],[14,-1],[13,1],[15,1]])
+      if(pad.buttons[k] && pad.buttons[k].pressed) take(d);
+    for(const k of [6,7]) if(Math.abs(pad.axes[k]||0)>0.5) take(pad.axes[k]);
+  }
+  return v;
+}
+function setupNav(dt){
+  if(!setupFor || !CARS) return;
+  const card=document.getElementById('card');
+  if(!card || !card.querySelector('.cargrid')) return;
+  if(document.activeElement && document.activeElement.classList.contains('pname')) return;
+  for(let i=0;i<setupFor;i++){
+    const v=menuPush(i), dir = Math.abs(v)<NAV_ON ? 0 : (v>0?1:-1);
+    if(!dir){ navT[i]=0; navWas[i]=0; continue; }
+    if(dir!==navWas[i]){ navWas[i]=dir; navT[i]=NAV_FIRST; stepCar(i,dir); continue; }
+    navT[i]-=dt;
+    if(navT[i]>0) continue;
+    navT[i]=NAV_REPEAT;
+    stepCar(i,dir);
+  }
+}
+function stepCar(i, dir){
+  const open=carsOpen();
+  if(open.length<2) return;
+  const other = setupFor>1 ? carIds[1-i] : null;
+  let k=open.findIndex(c=>c.id===carIds[i]);
+  if(k<0) k = dir>0 ? -1 : 0;
+  for(let n=0;n<open.length;n++){
+    k=(k+dir+open.length)%open.length;
+    if(open[k].id!==other) break;                  // the other player has that one
+  }
+  if(open[k].id===carIds[i]) return;
+  setupWho=i;
+  if(setCar(i, open[k].id)){ play('tick',0.35); redrawSetup(); }
+}
 function carGrid(){
-  const taken = setupFor>1 ? carIds : [];
   return CARS.cars.map(c=>{
-    if(c.locked) return '<button class="car locked" disabled title="Locked" '
-      + 'aria-label="Locked"><span>\ud83d\udd12</span></button>';
+    if(c.locked) return '<button class="car locked iso" disabled title="Locked" '
+      + 'aria-label="Locked"><img src="cars/'+(c.menu||c.id+'.png')+'" alt="">'
+      + '<i class="lock">\ud83d\udd12</i></button>';
     const mine = carIds.indexOf(c.id);
-    const held = setupFor>1 && mine>=0;
-    const byOther = held && mine!==setupWho;
+    const held = mine>=0 && mine<setupFor;
+    const byOther = held && setupFor>1 && mine!==setupWho;
     return '<button class="car'+(mine===setupWho?' on':'')+(byOther?' taken':'')
       + (c.menu?' iso':'')+'" data-m="car:'+c.id+'" title="'+esc(c.name)+'"'
       + (byOther?' disabled':'')+'>'
       + '<img src="cars/'+(c.menu||c.id+'.png')+'" alt="'+esc(c.name)+'">'
-      + (held ? '<i class="pnum p'+(mine+1)+'">P'+(mine+1)+'</i>' : '')
+      + (held ? '<i class="pnum p'+(mine+1)+'">'+esc(pShort(mine))+'</i>' : '')
       + '</button>';
   }).join('');
 }
@@ -1426,11 +1732,12 @@ function setupCard(){
   let h='<div class="setuphead"><div class="lvname">'+esc(TRACK.title)+'</div>'
       + '<div class="sub">'+(setupFor>1?'2 Players':'1 Player')+' \u00b7 '
       + TRACK.laps+' lap'+(TRACK.laps===1?'':'s')+'</div></div>';
+  h+=nameRow();
   if(setupFor>1){
     h+='<div class="whorow">'+[0,1].map(i=>{
       const c=carFor(i);
       return '<button class="who p'+(i+1)+(i===setupWho?' on':'')+'" data-m="who:'+i+'">'
-           + '<b>P'+(i+1)+'</b><span>'+esc(c?c.name:'\u2014')+'</span></button>';
+           + '<b>'+esc(pShort(i))+'</b><span>'+esc(c?c.name:'\u2014')+'</span></button>';
     }).join('')+'</div>';
   }
   h+='<div class="carpick"><div class="cargrid">'+carGrid()+'</div>'+lockLine()+carStats(car)+'</div>';
@@ -1473,18 +1780,27 @@ function showSetup(nPlayers){
   setupFor=nPlayers;
   setupWho=0;
   rp.showCard(setupCard(), onSetup);
+  wireSetup();
+}
+// Redrawing the card is how everything on it changes, and the kit scrolls a
+// fresh card back to the top - which throws you to the top of a long card every
+// time you pick a ghost. Putting it back where it was makes the card feel like
+// one thing being changed rather than a new one each time.
+function redrawSetup(){
+  const was=document.getElementById('card');
+  const y=was ? was.scrollTop : 0;
+  rp.showCard(setupCard(), onSetup);
+  const now=document.getElementById('card');
+  if(now) now.scrollTop=y;
+  wireSetup();
 }
 function onSetup(m){
   if(m==='back'){ rp.menu(); return; }
   if(m==='go'){ rp.start(setupFor); return; }
-  if(m && m.indexOf('who:')===0){ setupWho=+m.slice(4); rp.showCard(setupCard(), onSetup); return; }
-  if(m && m.indexOf('gh:')===0){ setupGhost=m.slice(3); rp.showCard(setupCard(), onSetup); return; }
-  if(m && m.indexOf('car:')===0){
-    setCar(setupWho, m.slice(4));
-    rp.showCard(setupCard(), onSetup);
-    return;
-  }
-  rp.showCard(setupCard(), onSetup);
+  if(m && m.indexOf('who:')===0){ setupWho=+m.slice(4); redrawSetup(); return; }
+  if(m && m.indexOf('gh:')===0){ setupGhost=m.slice(3); redrawSetup(); return; }
+  if(m && m.indexOf('car:')===0){ setCar(setupWho, m.slice(4)); redrawSetup(); return; }
+  redrawSetup();
 }
 // A trial level keeps the one ghost button it always had: on your own it is
 // whether you race your best, and with two of you it is whether you collide.
@@ -1565,6 +1881,11 @@ function resultCol(r,n){
 const CONTROL_FOR={gamepad:'gamepad', touch:'touchscreen', keyboard:'keyboard'};
 function defaultControl(i){
   const d=rp.device(i);
+  // The Rexy Wheels joystick preset is a gamepad as far as the browser is
+  // concerned, but it is the hand-wheels as far as the board is concerned -
+  // without this a League run on the wheels files itself under Gamepad and the
+  // board in the arcade opens on the wrong list.
+  try{ if(rp.cfg && rp.cfg.p[i] && rp.cfg.p[i].rexy) return 'rexy_wheels'; }catch(e){}
   // a browser can't tell Rexy Wheels from any other mouse, so that one is the
   // player's own call and we remember what they picked last
   if(d==='mouse') return store.get('rexyControl','rexy_wheels');
@@ -1583,11 +1904,11 @@ function postBlock(){
   const arc=canPost();
   return active().map(q=>{
     const r=q.result; if(!r) return '';
-    const who = rp.twoP ? '<span class="who w'+q.i+'">P'+(q.i+1)+'</span> ' : '';
+    const who = rp.twoP ? '<span class="who w'+q.i+'">'+esc(pShort(q.i))+'</span> ' : '';
     const note = r.note ? '<div class="note'+(r.err?' err':'')+'">'+r.note+'</div>' : '';
     if(r.posted) return '<div class="postrow">'+who+'<b>'+esc(r.name||'Anon')+'</b></div>'+note;
     return '<div class="postrow">'+who
-      + '<input type="text" id="nm'+q.i+'" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false" value="'+esc(r.name||'')+'">'
+      + '<input type="text" id="nm'+q.i+'" maxlength="24" placeholder="Name" autocomplete="off" spellcheck="false" value="'+esc(r.name||pName(q.i))+'">'
       + (arc && CONTROLS ? '<select class="ctl" id="ctl'+q.i+'">'+controlOptions(q.i)+'</select>' : '')
       + '<button class="seg" data-m="post'+q.i+'">'+(arc?'Post':'Save')+'</button></div>'
       + note;
@@ -1760,9 +2081,16 @@ rp = createPlayers({
     if(m==='exit'){ exitToArcade(); return; }
     if(m==='lg1'){ showSetup(1); return; }       // League picks a car first
     if(m==='lg2'){ showSetup(2); return; }
+    if(m==='restart'){
+      if(SPEC){ SPEC.t=0; SPEC.follow=true; SPEC.hint=4; rp.resume(); return; }
+      rp.start(rp.count); return;
+    }
     if(m==='snd'){ soundOn=!soundOn; store.set('rexySound',soundOn?'1':'0'); rp.menu(); return; }
     if(m==='ghost'){ ghostOn=!ghostOn; store.set('rexyGhostMode',ghostOn?'1':'0'); rp.menu(); return; }
   },
+  // Restart sits on the pause card: the kit hands any button it does not know
+  // to onMenu, so adding one is adding a button and a line.
+  pauseExtra(){ return '<button class="ghost" data-m="restart">↺ Restart</button>'; },
   pauseInfo(){
     return active().map(q=>(rp.twoP?'P'+(q.i+1)+' ':'')
       +Math.max(0,q.elapsed+q.penalty-q.bonus).toFixed(2)+'s').join(' \u00b7 ');
@@ -1770,6 +2098,7 @@ rp = createPlayers({
   onStart:startRun,
   onState(st){
     document.body.classList.toggle('hide-cursor', st==='play');
+    if(st==='menu'||st==='over') endSpectate();
     if(st==='menu'){ for(const q of PS){ q.phase='menu'; q.result=null; } pendingEntry=[]; }
     showHud();
   },
@@ -1797,7 +2126,7 @@ const HUD=[0,1].map(i=>{
           tG:q('tG'), tS:q('tS'), tB:q('tB')};
 });
 function showHud(){
-  const on = rp.state==='play' || rp.state==='paused';
+  const on = !SPEC && (rp.state==='play' || rp.state==='paused');
   HUD.forEach((h,i)=>{
     h.box.classList.toggle('hidden', !on || i>=rp.count);
     h.gap.classList.toggle('hidden', !GHOST);      // nothing to be ahead of
@@ -1837,6 +2166,8 @@ function frame(now){
   // Start-to-resume from the pause card
   const inp=rp.poll(dt);
   const playing = rp.state==='play';
+  if(SPEC){ if(playing) specFrame(dt, inp); drawSpec(); return; }
+  if(!playing) setupNav(dt);
   if(playing){
     for(const e of inp) applyMove(PS[e.i], e.move.x, e.move.y);
     bumpPlayers();
@@ -1889,8 +2220,13 @@ function leagueHazards(dt, now){
   const LATCH=3;
   const tvx=S.px-S.ppx, tvy=S.py-S.ppy, tvl=Math.hypot(tvx,tvy);
   const hits=W.obstacleContacts(S.px,S.py,R+LATCH);
+  // Under a bridge or over it, the furniture belonging to the other road is not
+  // there to be hit: it is a storey away. Everything outside a crossing has
+  // o.deck null and is simply in the world, as it always was.
+  const below=underDeck(S.px, S.py, S.heading);
   let soft=false, solid=false, leaning=false, glance=false, caught=false;
   for(const h of hits){
+    if(h.o.deck!=null && (h.o.deck==='clear' || h.o.deck!==below)) continue;
     const kind=RacerCore.hitKind(h.o.t);
     if(kind==='soft'){ if(h.gap<R) soft=true; continue; }   // shouldered aside
     leaning=true;
@@ -2126,6 +2462,9 @@ let DECKS=[];
 const DECK_PAD=70;           // how far past the road beneath the deck reaches
 const DECK_SPAN=1.5;         // ...and then half again, so it covers the road underneath
                              // properly and a bit more rather than only just
+const UNDER_GRASS=0.10;      // the tunnel is the road below plus this much of its
+                             // width of grass either side, so you can arrive off
+                             // the road and still go under rather than through
 function segCross(i, j){
   const P=PATH, i2=(i+1)%P.n, j2=(j+1)%P.n;
   const ax=P.pts[i*2], ay=P.pts[i*2+1], bx=P.pts[i2*2], by=P.pts[i2*2+1];
@@ -2156,46 +2495,67 @@ function buildDecks(){
       let sin=Math.abs(Math.sin(b.heading-a.heading));
       if(sin<0.25) sin=0.25;                       // never let it run away
       const reach=(P.w/2+DECK_PAD)/sin*DECK_SPAN;
+      // ...and how much of the road underneath the deck actually hides. The deck
+      // is drawn one road wide plus its edges, crossing at an angle, so the
+      // stretch it covers is that much longer. This is the tunnel, and it is a
+      // good deal shorter than the deck that throws it.
+      const bore=(P.w+DECK_PAD)/2/sin;
       // the later branch goes over, so a lap always meets the tunnel first
-      const D={ over:X.sB, under:X.sA, reach:reach, x:a.x, y:a.y };
-      D.line=deckLine(D);                          // the deck's own footprint
+      const D={ over:X.sB, under:X.sA, reach:reach, bore:bore, x:a.x, y:a.y,
+                ua:a.heading, oa:b.heading };
+      D.underLine=branchLine(D.under, bore);       // the mouth of the tunnel
+      D.overLine =branchLine(D.over,  reach);      // the whole deck above it
       DECKS.push(D);
     }
   }
 }
-// The deck's centreline, as a list of points, so a car can be asked whether it
-// is standing in the footprint of one without having to be on the course at all.
-function deckLine(D){
-  const out=[], s0=D.over-D.reach, s1=D.over+D.reach, n=24;
-  for(let k=0;k<=n;k++){ const q=pathPoint(s0+(s1-s0)*k/n); out.push(q.x,q.y); }
+// A stretch of one branch, `half` either side of an arc position, as a list of
+// points. Asking where a car is relative to one of these is a question about
+// the ground it is standing on, not about the lap it is driving, so it answers
+// the same whether the car arrived along the road or across the grass.
+function branchLine(s, half, n=16){
+  const out=[];
+  for(let k=0;k<=n;k++){ const q=pathPoint(s-half+2*half*k/n); out.push(q.x,q.y); }
   return out;
 }
-// Is this point inside the shadow of the deck: within half the deck's width of
-// its centreline, anywhere along it?
-function inDeckFoot(D, x, y){
-  if(!D.line) return false;
-  const half=(PATH.w+DECK_PAD)/2, L=D.line;
+// How far a point is from one of those stretches, measured across the road -
+// and Infinity if it is past either end of it rather than alongside it. The
+// ends are square, not round: a stretch of road stops where it stops, and a
+// capsule would have the tunnel reaching most of a road's width past its mouth.
+function nearLine(L, x, y){
+  let best=Infinity, bestU=-1, run=0, total=0;
   for(let i=0;i<L.length-2;i+=2){
-    const ax=L[i], ay=L[i+1], bx=L[i+2], by=L[i+3];
-    const rx=bx-ax, ry=by-ay, l2=rx*rx+ry*ry;
+    const ax=L[i], ay=L[i+1], rx=L[i+2]-ax, ry=L[i+3]-ay;
+    const len=Math.hypot(rx,ry), l2=rx*rx+ry*ry;
     let t=l2 ? ((x-ax)*rx+(y-ay)*ry)/l2 : 0;
     t=Math.max(0,Math.min(1,t));
-    if(Math.hypot(x-(ax+rx*t), y-(ay+ry*t)) <= half) return true;
+    const d=Math.hypot(x-(ax+rx*t), y-(ay+ry*t));
+    if(d<best){ best=d; bestU=run+len*t; }
+    run+=len; total+=len;
   }
-  return false;
+  return (bestU<=0 || bestU>=total) ? Infinity : best;
 }
-// Is this car in the tunnel? Where the road crosses itself the only thing up on
-// the deck is a car driving the branch that carries it, and it has to be ON that
-// branch to be up there. Anything else inside the deck's footprint is underneath
-// it - including a car that has left the road altogether and come in across the
-// grass, which otherwise appeared to drive over the top of its own bridge.
-function underDeck(s, x, y){
-  if(!DECKS.length) return false;
+// Is this car in the tunnel?
+//
+// The tunnel is a place, not a state: the road that runs under the deck, plus a
+// tenth of its width of grass either side, and only for as far as the deck
+// actually covers it. Drive in at any angle, off the road or on it, and you go
+// under; leave that patch and you are out again. Nothing here asks how far round
+// the lap the car is, which is what used to put a car on the approach to the
+// bridge underneath its own deck.
+//
+// The one place that needs more than geography is the crossing itself, where the
+// deck is directly over the tunnel and a car could be on either. Which of the two
+// roads it is driving settles it, and at a crossing worth bridging they run at a
+// good angle to each other.
+function underDeck(x, y, heading){
+  if(!DECKS.length || !PATH || x==null) return false;
+  const half=PATH.w*(0.5+UNDER_GRASS);
   for(const D of DECKS){
-    const onDeck = s!=null && Math.abs(arcDelta(s, D.over)) < D.reach;
-    if(onDeck) continue;                       // it is up on the deck, not under it
-    if(x==null) { if(s!=null && Math.abs(arcDelta(s, D.under)) < D.reach) return true; continue; }
-    if(inDeckFoot(D, x, y)) return true;
+    if(nearLine(D.underLine, x, y) > half) continue;
+    if(heading!=null && nearLine(D.overLine, x, y) <= half
+       && Math.abs(Math.cos(heading-D.oa)) > Math.abs(Math.cos(heading-D.ua))) continue;
+    return true;
   }
   return false;
 }
@@ -2417,6 +2777,7 @@ function drawView(){
   drawGraves();
   if(IS_LEAGUE) drawGates(); else drawFinishLine();
   drawStart();
+  drawStartArrow();
   drawCoins();
   worldTransform(); drawStickers('top'); ctx.setTransform(1,0,0,1,0,0);
   // Anything in a tunnel is drawn first and then painted over by the deck;
@@ -2431,7 +2792,7 @@ function drawView(){
   }
   drawLights();
   drawLapFlash();
-  if(S.phase!=='celebrate' && S.phase!=='finished') drawMinimap();   // hidden during the whole-logo reveal
+  if(!SPEC && S.phase!=='celebrate' && S.phase!=='finished') drawMinimap();   // hidden during the whole-logo reveal
   drawFireworks();
 }
 
@@ -2641,7 +3002,8 @@ function drawCoins(){
 // that are not; undefined draws the lot, which is what a course with no
 // crossover wants.
 function drawPlayers(under){
-  const me=S, want = q => under===undefined || underDeck(q.s, q.px, q.py)===under;
+  if(SPEC) return;                 // nobody is driving: this is somebody else's lap
+  const me=S, want = q => under===undefined || underDeck(q.px, q.py, q.heading)===under;
   for(const q of active()) if(q!==me && want(q)) drawClappy(q,false);
   if(want(me)) drawClappy(me,true);
 }
@@ -3012,7 +3374,9 @@ async function arcadeBridge(){
     addEventListener('message', (e) => {
       if (e.origin !== location.origin) return;
       const d = e.data;
-      if (!d || d.type !== 'rexy:challenge') return;
+      if (!d) return;
+      if (d.type === 'rexy:spectate') { startSpectate(d.ghost, d.name); return; }
+      if (d.type !== 'rexy:challenge') return;
       takeChallenge(d.ghost, d.name);
     });
 

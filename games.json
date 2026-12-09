@@ -116,28 +116,6 @@
     "status": "live"
   },
   {
-    "id": "league-one",
-    "title": "Rexy Racer — League One",
-    "description": "Ten laps of a figure of eight, over the bridge one way and under it the other.",
-    "url": "games/racer/index.html?level=league-one",
-    "inputs": [
-      "rexy_wheels",
-      "mouse"
-    ],
-    "group": "racer-league",
-    "board": {
-      "control": "wheels",
-      "note": "The League board opens on the hand-wheels filter: a League time is a hand-wheel time. Every control is still there in the dropdown."
-    },
-    "score": {
-      "type": "time",
-      "base": 600000,
-      "decimals": 2,
-      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
-    },
-    "status": "live"
-  },
-  {
     "id": "pea-shooter-kitchen",
     "title": "Pea Shooter — Monday Morning",
     "description": "Knock everything off the kitchen worktops before the clock runs out. Mind the microwave.",
@@ -249,7 +227,7 @@
   {
     "id": "level-one-the-butterfly-effect",
     "title": "Rexy Racer — Level One -  The Butterfly Effect",
-    "description": "Three laps of a figure of eight, over the bridge one way and under it the other.",
+    "description": "Three laps of a figure of eight. Pick a car, and chase a ghost.",
     "thumb": "art/level-one-the-butterfly-effect.png",
     "url": "games/racer/index.html?level=level-one-the-butterfly-effect",
     "inputs": [

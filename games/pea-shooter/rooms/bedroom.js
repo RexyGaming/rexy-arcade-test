@@ -72,6 +72,22 @@ function posterTex(X, kind) {
       for (const s of [-1, 1]) { g.beginPath(); g.ellipse(w / 2 + s * 42, 150, 46, 32, s * 0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(w / 2 + s * 30, 205, 26, 22, -s * 0.4, 0, 7); g.fill(); }
       g.fillStyle = '#120a1e'; g.fillRect(w / 2 - 6, 125, 12, 105);
       font(40); g.fillStyle = '#e8d9ff'; g.fillText('MOTH CLUB', w / 2, 300);
+    } else if (kind === 'tinytape') {           // a DJ night poster with the Tiny Tape logo (Rob's)
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#6a2f9a'); gr.addColorStop(1, '#22103a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      // a record spinning behind the logo
+      g.fillStyle = '#050407'; g.beginPath(); g.arc(w / 2, 250, 92, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let r = 30; r < 92; r += 5) { g.beginPath(); g.arc(w / 2, 250, r, 0, 7); g.stroke(); }
+      g.fillStyle = '#ff3d8a'; g.beginPath(); g.arc(w / 2, 250, 24, 0, 7); g.fill(); g.fillStyle = '#0e0814'; g.beginPath(); g.arc(w / 2, 250, 4, 0, 7); g.fill();
+      font(30); g.fillStyle = '#ffd400'; g.fillText('DJ SET', w / 2, 34);
+      // the logo: black badge, cream border, typewriter lettering
+      const bx = 28, by = 62, bw = w - 56, bh = 128, rr = 14;
+      const rnd = (x, y, ww, hh, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + ww, y, x + ww, y + hh, r); g.arcTo(x + ww, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + ww, y, r); g.closePath(); };
+      g.fillStyle = '#eeeae2'; rnd(bx, by, bw, bh, rr); g.fill();
+      g.fillStyle = '#0b0b0d'; rnd(bx + 5, by + 5, bw - 10, bh - 10, rr - 4); g.fill();
+      g.fillStyle = '#eeeae2'; g.font = 'bold 54px "Courier New", Courier, monospace'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      g.fillText('Tiny', bx + 22, by + 58); g.fillText('Tape', bx + 22, by + 110);
+      g.font = 'bold 11px Arial, sans-serif'; g.fillText('TM', bx + 172, by + 82);
+      font(15, 'Arial, sans-serif'); g.fillStyle = '#d7c6ff'; g.fillText('ALL NIGHT LONG', w / 2, 320); g.fillStyle = '#ff7bd5'; g.fillText('SAT · 10PM – 4AM', w / 2, 342);
     } else {                                     // 'static'
       g.fillStyle = '#2a0f3d'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 2600; i++) { const v = Math.random() * 255 | 0; g.fillStyle = `rgb(${v * 0.8 | 0},${v * 0.4 | 0},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
@@ -1141,7 +1157,7 @@ export default {
     slushie: '🧊 Slushie machine lid unscrewed', fan: '🎉 The Rexys poster shredded by the fan', drawer: '🗄️ A desk drawer smashed off by the chair',
     soaked: '💦 The spilled phone, wallet and books ruined by the fish bowl' },
   sun: { pos: [2, 6, 1.5], target: [0, 0, 0], intensity: 0.5, color: 0xb59cff },
-  hemi: { sky: 0x8a6ab8, ground: 0x2a1838, intensity: 0.8 },
+  hemi: { sky: 0x8a6ab8, ground: 0x4a3466, intensity: 0.8 },
   background: 0x0d0a14,
   tour: { c: [0, -0.3], r: 1.3, h: 1.5, corner: [2.45, 1.9, 1.75], look: [-1.0, 0.35, -1.3] },
 
@@ -1333,10 +1349,10 @@ export default {
     }, [6, 6]);
     addMesh(new THREE.PlaneGeometry(W, D), std(0xffffff, { map: carpet, roughness: 1 }), 0, 0, 0, { rx: -Math.PI / 2, cast: false });
     const fb = new CANNON.Body({ mass: 0, material: mats.mStatic, shape: new CANNON.Plane() }); fb.quaternion.setFromEuler(-Math.PI / 2, 0, 0); world.addBody(fb);
-    addMesh(new THREE.PlaneGeometry(W, D), std(0x241a30, { roughness: 1 }), 0, H, 0, { rx: Math.PI / 2, cast: false });
+    addMesh(new THREE.PlaneGeometry(W, D), std(0x5a4c72, { roughness: 1 }), 0, H, 0, { rx: Math.PI / 2, cast: false });
     const wallTex = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#3d2756'; g.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, 0, 14, h); }
+      g.fillStyle = '#9c8cc4'; g.fillRect(0, 0, w, h);   // lighter lavender-grey (was a deep purple: too hard to see in)
+      for (let x = 0; x < w; x += 32) { g.fillStyle = 'rgba(40,20,70,.14)'; g.fillRect(x, 0, 14, h); }
       for (let i = 0; i < 3000; i++) { g.fillStyle = 'rgba(255,255,255,.025)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     }, [4, 2]);
     const wall = std(0xffffff, { map: wallTex, roughness: 0.95 });
@@ -1485,7 +1501,7 @@ export default {
       for (const [x, c] of [[-2.3, 0x8a5ad0], [-1.0, 0xff4fa0]]) addMesh(new THREE.BoxGeometry(0.32, 0.3, 0.1), std(c, { roughness: 1 }), x, seat + 0.17, z1 - 0.26, { rx: -0.25, ry: 0.1 });
 
       const wz0 = 2.15, wz1 = B.z1, wh = 2.0, wd = wz1 - wz0, wcz = (wz0 + wz1) / 2;
-      const carcass = std(0x2a1e36, { roughness: 0.6 }), inside = std(0x3a2d48, { roughness: 0.9 }), doorM = std(0x4a2d66, { roughness: 0.45 });
+      const carcass = std(0x5a4a78, { roughness: 0.6 }), inside = std(0x6a5a86, { roughness: 0.9 }), doorM = std(0x8a70b8, { roughness: 0.45 });   // lighter, still purple
       const jumperCols = [0x6a2b8a, 0x2f5a8a, 0x8a1f3a, 0x3a3a3a, 0xd9c8ee, 0x2a6a4a, 0xe8721c, 0x111111, 0xff4fa0, 0x5a5a6a, 0xc8a03a, 0x2a2a4a];
       const jeansCols = [0x2a4a7a, 0x1a2a4a, 0x4a6a9a, 0x222228, 0x3a5a8a, 0x2a3a5a];
       const kinds = [['jumper', 'jeans', 'jumper', 'jumper', 'jeans', 'jumper'], ['jeans', 'jumper', 'jumper', 'jeans', 'jumper', 'jumper'], ['jumper', 'jumper', 'jeans', 'jumper', 'jeans', 'jumper']];
@@ -1527,7 +1543,7 @@ export default {
     posterTarget(poster('glitch', B.x0 + 0.005, 1.35, -0.55, Math.PI / 2), 1, 0);
     posterTarget(poster('battery', B.x0 + 0.005, 1.3, 0.25, Math.PI / 2, 0.9), 1, 0);
     posterTarget(poster('moth', -0.95, 1.55, B.z1 - 0.005, Math.PI, 0.85), 0, -1);
-    posterTarget(poster('static', -1.65, 1.5, B.z1 - 0.005, Math.PI, 1), 0, -1);
+    posterTarget(poster('tinytape', -1.65, 1.5, B.z1 - 0.005, Math.PI, 1), 0, -1);   // was 'static': now a Tiny Tape DJ night
     posterTarget(poster('neon', B.x0 + 0.005, 1.5, -1.9, Math.PI / 2, 0.8), 1, 0);
 
     buildNeon(X);     // the Rexy Arcade sign over the TV

@@ -688,6 +688,15 @@ function buildDress(X, x, y, z) {
   // the cloth: a slim box down the middle (diamonds stand proud of it at the front)
   const clothAt = new THREE.Object3D(); clothAt.position.set(0, -0.38, 0); dg.add(clothAt);
   const cloth = new CANNON.Body({ mass: 0, material: mats.mStatic, shape: new CANNON.Box(new CANNON.Vec3(0.2, 0.3, 0.012)) }); X.world.addBody(cloth); cloth.label = 'Princess dress'; cloth.decalParent = skirt;
+  // the slab sits inside the skirt, so a splat put where the pea meets it would be hidden: put it on the dress itself
+  const rc = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+  cloth.splatOn = (from, v) => {
+    _d.set(v.x, v.y, v.z).normalize(); _o.set(from.x, from.y, from.z).addScaledVector(_d, -0.3);
+    rc.set(_o, _d); rc.far = 0.9;
+    const h = rc.intersectObjects([tulle, skirt, bod], false)[0]; if (!h) return null;
+    const nrm = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (nrm.dot(_d) > 0) nrm.negate();
+    return { point: h.point.clone().addScaledVector(nrm, 0.004), normal: nrm };
+  };
   const hangAt = new THREE.Object3D(); hangAt.position.set(0, -0.04, 0.01); G.add(hangAt);
   const hanger = new CANNON.Body({ mass: 0, material: mats.mWall, shape: new CANNON.Box(new CANNON.Vec3(0.19, 0.05, 0.02)) }); X.world.addBody(hanger); hanger.label = 'Hanger'; hanger.decalParent = G;
   const gem = std(0xffffff, { metalness: 0.2, roughness: 0.02, emissive: 0xcfeaff, emissiveIntensity: 0.95, flatShading: true }), geo = new THREE.OctahedronGeometry(0.017);

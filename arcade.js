@@ -196,22 +196,32 @@ function cardHTML(g) {
     </div>
   </article>`;
 }
-// Cards are grouped by the game they belong to, so a game's own logo stands
-// above its levels, and each group folds away so you are not scrolling past
-// every level of every game to reach the one you want.
-//
-// A games.json entry says which group it is in with "group". Where it doesn't,
-// the url is read instead, so a new Rexy Racer level joins the racer group on
-// its own with nothing to remember - but League courses run the same engine
-// from the same folder, so those do have to say so.
+// The arcade opens on a poster for each game. Click one and you are on that
+// game's shelf: its splash across the top and its levels under it. Nothing is
+// hard-coded here either - a game is a group of levels, and a games.json entry
+// says which group it is in with "group". Where it doesn't, the url is read
+// instead, so a new Rexy Racer level joins the racer shelf on its own with
+// nothing to remember - but League courses run the same engine from the same
+// folder, so those do have to say so.
+// The order here is the order of the front page, and `skin` is the poster the
+// game wears there. `tag` is the line under the logo: what the game is, in one
+// breath, for somebody who has never played it.
 const GROUPS = [
-  { id: "pea-shooter", name: "Pea Shooter", logo: "games/pea-shooter/pea-shooter-logo.webp",
-    test: (g) => (g.url || "").includes("games/pea-shooter/") },
-  { id: "racer", name: "Rexy Racer", logo: "art/rexy-racer-logo.webp",
+  { id: "racer", name: "Rexy Racer", logo: "art/rexy-racer-logo.webp", skin: "skin-racer",
+    tag: "Steady hands. Trace the line, keep off the walls, beat the clock.",
     test: (g) => /(^|\/)games\/racer\//.test(g.url || "") },
   { id: "racer-league", name: "Rexy Racer League", logo: "art/rexy-racer-league-logo.webp",
+    skin: "skin-league",
+    tag: "Proper racing. Pick a car, and chase somebody's ghost.",
     test: () => false },     // never guessed: a League course says so in games.json
+  { id: "pea-shooter", name: "Pea Shooter", logo: "games/pea-shooter/pea-shooter-logo.webp",
+    skin: "skin-pea",
+    tag: "Clear the room before the timer runs out — and find what is hidden in it.",
+    test: (g) => (g.url || "").includes("games/pea-shooter/") },
 ];
+// Anything that belongs to no game of its own still needs somewhere to live.
+const LOOSE = { id: "more", name: "More games", logo: null, skin: "skin-more",
+                tag: "Everything else in the arcade." };
 const groupOf = (g) => GROUPS.find((gr) => gr.id === g.group)
                     || GROUPS.find((gr) => gr.test(g)) || null;
 
@@ -227,51 +237,94 @@ function setShut(key, isShut) {
   try { localStorage.setItem(SHUT_KEY, JSON.stringify([...shut])); } catch (e) {}
 }
 
+// Which shelf the address bar is asking for, if any. No shelf is the front page.
+const shelfId = () => {
+  const m = location.hash.match(/^#shelf=(.+)$/);
+  return m ? decodeURIComponent(m[1]) : null;
+};
+const shelfOf = (id) => (id === LOOSE.id ? LOOSE : GROUPS.find((g) => g.id === id)) || null;
+const gamesOn = (sh) => GAMES.filter(listed).filter((g) => {
+  const gr = groupOf(g);
+  return sh === LOOSE ? !gr : gr === sh;
+});
+const testNote = () => TEST
+  ? `<div class="testnote">🧪 Test mode: unreleased games are showing in this browser. <a href="?test=0">Turn it off</a></div>`
+  : "";
+
 function renderGrid() {
   if (!GAMES.length) {
     el.grid.innerHTML = `<div class="grid"><div class="placeholder muted">No games in games.json yet.</div></div>`;
     return;
   }
-  // games.json's order is kept throughout: a group sits where its first level
-  // sits, and a category where its first level sits inside that group
-  const buckets = [];
-  for (const g of GAMES.filter(listed)) {
-    const gr = groupOf(g);
-    let b = buckets.find((x) => x.group === gr);
-    if (!b) buckets.push((b = { group: gr, cats: [] }));
+  const sh = shelfOf(shelfId());
+  if (sh && gamesOn(sh).length) return renderShelf(sh);
+  if (shelfId()) { location.hash = ""; return; }      // a shelf that is not there
+  renderHome();
+}
+
+// ---------- the front page: one poster per game ----------
+function renderHome() {
+  $("homeLabel").classList.remove("hidden");
+  const shelves = [...GROUPS, LOOSE].filter((sh) => gamesOn(sh).length);
+  el.grid.innerHTML = testNote() + `<div class="posters">` + shelves.map((sh) => {
+    const n = gamesOn(sh).length;
+    return `<button class="poster ${esc(sh.skin)}" data-shelf="${esc(sh.id)}">
+      <span class="art"></span>
+      ${sh.logo ? `<img class="plogo" src="${esc(sh.logo)}" alt="${esc(sh.name)}">`
+                : `<span class="plogo pword">${esc(sh.name)}</span>`}
+      <span class="pfoot">
+        <span class="ptag">${esc(sh.tag)}</span>
+        <span class="pgo"><b>${n}</b> level${n === 1 ? "" : "s"} <i>→</i></span>
+      </span>
+    </button>`;
+  }).join("") + `</div>`;
+  el.grid.querySelectorAll(".poster").forEach((b) => {
+    b.onclick = () => { location.hash = "#shelf=" + b.dataset.shelf; };
+  });
+  scrollTo(0, 0);
+}
+
+// ---------- one game's shelf: its splash, then its levels ----------
+function renderShelf(sh) {
+  $("homeLabel").classList.add("hidden");   // the splash is the heading here
+  const games = gamesOn(sh), n = games.length;
+  el.grid.innerHTML = testNote()
+    + `<button class="shelfback" id="btnShelfBack">← All games</button>`
+    + `<header class="splash ${esc(sh.skin)}"><span class="art"></span>
+         ${sh.logo ? `<img class="slogo" src="${esc(sh.logo)}" alt="${esc(sh.name)}">`
+                   : `<span class="slogo pword">${esc(sh.name)}</span>`}
+         <span class="scopy"><span class="stag">${esc(sh.tag)}</span>
+           <span class="scount"><b>${n}</b> level${n === 1 ? "" : "s"}</span></span>
+       </header>`
+    + shelfBody(games);
+  $("btnShelfBack").onclick = () => { location.hash = ""; };
+  wireCards();
+  scrollTo(0, 0);
+}
+
+// The levels of one shelf, in games.json order, under their category headings.
+function shelfBody(games) {
+  const cats = [];
+  for (const g of games) {
     const name = g.category || "";
-    let c = b.cats.find((x) => x.name === name);
-    if (!c) b.cats.push((c = { name, games: [] }));
+    let c = cats.find((x) => x.name === name);
+    if (!c) cats.push((c = { name, games: [] }));
     c.games.push(g);
   }
-
-  const catHTML = (b, c) => {
-    // A group with everything in one unnamed category has no heading to show,
-    // and nothing to fold: the group's own panel already does that job.
+  return cats.map((c) => {
     if (!c.name) return `<div class="grid">${c.games.map(cardHTML).join("")}</div>`;
-    const key = "c:" + (b.group ? b.group.id : "-") + "/" + c.name;
+    const key = "c:" + (shelfId() || "-") + "/" + c.name;
     return `<details class="catfold" data-fold="${esc(key)}"${shut.has(key) ? "" : " open"}>
       <summary class="cathead"><span class="catname">${esc(c.name)}</span>
         <span class="catcount">${c.games.length}</span></summary>
       <div class="grid">${c.games.map(cardHTML).join("")}</div>
     </details>`;
-  };
+  }).join("");
+}
 
-  el.grid.innerHTML = (TEST ? `<div class="testnote">🧪 Test mode: unreleased games are showing in this browser. <a href="?test=0">Turn it off</a></div>` : "")
-    + buckets.map((b) => {
-      const inner = b.cats.map((c) => catHTML(b, c)).join("");
-      if (!b.group) return `<section class="gamegroup">${inner}</section>`;
-      const key = "g:" + b.group.id;
-      const n = b.cats.reduce((t, c) => t + c.games.length, 0);
-      return `<details class="gamegroup" data-fold="${esc(key)}"${shut.has(key) ? "" : " open"}>
-        <summary class="grouphead">
-          <img class="grouplogo" src="${esc(b.group.logo)}" alt="${esc(b.group.name)}">
-          <span class="groupcount">${n} level${n === 1 ? "" : "s"}</span>
-        </summary>
-        ${inner}
-      </details>`;
-    }).join("");
-
+function wireCards() {
+  // Everything on a shelf is live markup now, so the folds and the cards have
+  // to be told what they do each time one is drawn.
   el.grid.querySelectorAll("details[data-fold]").forEach((d) => {
     d.addEventListener("toggle", () => setShut(d.dataset.fold, !d.open));
   });
@@ -466,10 +519,18 @@ async function pickRow(tr) {
   }
   det.innerHTML = `<td colspan="${cols}"><div class="chalcell">`
     + `<button class="seg chalgo">Challenge ${esc(row.display_name)}</button>`
+    + `<button class="seg specgo">\u{1F441} Spectate</button>`
     + `<span class="faint">their ${esc(formatScore(game, row.score))} lap, as they drove it</span></div></td>`;
-  det.querySelector("button").onclick = () => {
+  det.querySelector(".chalgo").onclick = () => {
     postToGame({ type: "rexy:challenge", id: game.id, ghost: got.ghost, name: row.display_name });
     boardSay(`Challenging ${row.display_name} — start a race and you are on their lap.`);
+    closeChallenge();
+  };
+  // Spectate is the same lap, watched instead of raced: the game takes it from
+  // here and puts the course on screen from above with nobody driving.
+  det.querySelector(".specgo").onclick = () => {
+    postToGame({ type: "rexy:spectate", id: game.id, ghost: got.ghost, name: row.display_name });
+    boardSay(`Watching ${row.display_name}'s lap — move the frame with your wheels, zoom with the triggers.`);
     closeChallenge();
   };
 }
@@ -485,6 +546,8 @@ function postToGame(msg) {
 }
 function openGame(g) {
   activeGame = g;
+  const gr = groupOf(g);
+  $("btnBack").textContent = gr ? "← " + gr.name : "← Arcade";
   el.gTitle.textContent = g.title;
   el.gCredit.textContent = g.credit || "";
   el.viewHome.classList.add("hidden");
@@ -504,11 +567,17 @@ function closeGame() {
 function route() {
   const m = location.hash.match(/^#game=(.+)$/);
   const g = m ? GAMES.find((x) => x.id === decodeURIComponent(m[1])) : null;
-  if (g && playable(g)) openGame(g);
-  else { if (m) location.hash = ""; closeGame(); }
+  if (g && playable(g)) { openGame(g); return; }
+  if (m) { location.hash = ""; return; }      // hashchange brings us straight back
+  closeGame();
+  if (GAMES.length) renderGrid();             // front page or a shelf, as the hash says
 }
 addEventListener("hashchange", route);
-$("btnBack").onclick = () => { location.hash = ""; };
+// Out of a game goes back to the shelf it came off, not all the way out.
+$("btnBack").onclick = () => {
+  const gr = activeGame && groupOf(activeGame);
+  location.hash = gr ? "#shelf=" + gr.id : "";
+};
 $("brandHome").onclick = () => { location.hash = ""; };
 $("brandHome").addEventListener("keydown", (e) => { if (e.key === "Enter") location.hash = ""; });
 $("btnGameFull").onclick = () => {
@@ -540,6 +609,16 @@ addEventListener("message", (e) => {
     hydrateCardStats();
     if (typeof d.rank === "number")
       boardSay(`Run submitted — you're #${d.rank} ${boardPhrase(ranked)}.`);
+  }
+  // The game says which control a run is being driven on as it starts, so the
+  // board beside it is the board the run is going on - not the one the level
+  // happens to open with.
+  if (d.type === "rexy:control" && activeGame && d.id === activeGame.id && d.control) {
+    if (filterControl !== d.control && !Rexy.filterCovers(filterControl, d.control)) {
+      filterControl = d.control;
+      renderControlFilter();
+      loadBoard();
+    }
   }
   if (d.type === "rexy:needsauth") { openDrawer(); say("Sign in to post a score to the global board."); }
 });

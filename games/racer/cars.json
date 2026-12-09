@@ -38,7 +38,13 @@
         55
       ],
       "quip": "Going straight is boring; sideways is a lifestyle.",
-      "menu": "drifter-menu.png"
+      "menu": "drifter-menu.png",
+      "anim": {
+        "file": "drifter-anim.png",
+        "frames": 30,
+        "fps": 10,
+        "k": 1.2026
+      }
     },
     {
       "id": "monster",
@@ -50,7 +56,13 @@
         98
       ],
       "quip": "Roads? Where we're going, we just crush right through them.",
-      "menu": "monster-menu.png"
+      "menu": "monster-menu.png",
+      "anim": {
+        "file": "monster-anim.png",
+        "frames": 30,
+        "fps": 10,
+        "k": 1.2026
+      }
     },
     {
       "id": "buggy",
@@ -62,7 +74,13 @@
         70
       ],
       "quip": "If the suspension isn't bouncing off the bump stops, you're not trying.",
-      "menu": "buggy-menu.png"
+      "menu": "buggy-menu.png",
+      "anim": {
+        "file": "buggy-anim.png",
+        "frames": 30,
+        "fps": 10,
+        "k": 1.2026
+      }
     },
     {
       "id": "hover",

@@ -224,3 +224,136 @@
 .gcard .cardstats b{font-weight:600;}
 .testnote{margin:0 0 14px; padding:8px 12px; border-radius:10px; font-size:.8rem;
   border:1px dashed var(--blue-deep); color:var(--muted);}
+
+/* ============================================================
+   The front page: one poster per game, and the splash at the top
+   of the shelf you land on when you pick one.
+
+   The posters are drawn here rather than painted into a file, so a
+   game's poster is its logo on its own colours and nothing has to be
+   re-exported when a logo changes. Each skin is a stack: a wash of the
+   game's colour, a pattern that says what the game is - chequer for the
+   racing, peas for the Pea Shooter - and the dark board it all sits on.
+   They stay dark in light mode, the way the header does, because every
+   one of these logos is white-on-dark artwork.
+   ============================================================ */
+.posters{
+  display:grid; gap:20px;
+  grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));
+}
+.poster{
+  position:relative; display:block; width:100%; aspect-ratio:16/10;
+  padding:0; overflow:hidden; cursor:pointer; text-align:left;
+  border:1px solid var(--border-soft); border-radius:16px;
+  transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+  /* it is a button, but it is a poster: none of the theme's button type */
+  font:inherit; font-weight:400; letter-spacing:normal; text-transform:none;
+  color:inherit;
+}
+.poster:hover,.poster:focus-visible{
+  transform:translateY(-4px); border-color:var(--blue-deep);
+  box-shadow:0 16px 34px rgba(0,0,0,.42);
+}
+.poster .art{position:absolute; inset:0; pointer-events:none;}
+.poster .plogo{
+  position:absolute; left:8%; right:8%; top:50%; transform:translateY(-58%);
+  display:block; width:84%; height:auto; margin:0 auto;
+  filter:drop-shadow(0 4px 8px rgba(0,0,0,.55));
+}
+.poster .pfoot{
+  position:absolute; left:0; right:0; bottom:0; display:flex; gap:12px;
+  align-items:flex-end; justify-content:space-between;
+  padding:26px 18px 15px;
+  background:linear-gradient(transparent, rgba(6,9,14,.72) 58%);
+}
+.poster .ptag{
+  font-size:.78rem; line-height:1.4; color:#d7e3f0; max-width:66%;
+  text-shadow:0 1px 3px rgba(0,0,0,.7);
+}
+.poster .pgo{
+  font-size:.66rem; letter-spacing:.1em; text-transform:uppercase;
+  color:#f0f5fb; white-space:nowrap; display:flex; align-items:center; gap:7px;
+  border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:5px 11px;
+  background:rgba(8,12,18,.45);
+}
+.poster .pgo b{font-size:.78rem; font-weight:700;}
+.poster .pgo i{font-style:normal; transition:transform .16s ease;}
+.poster:hover .pgo i{transform:translateX(3px);}
+/* a shelf with no logo of its own still needs a name on the poster */
+.pword{
+  font:800 1.5rem/1.1 inherit; color:#eaf1f8; text-align:center;
+  letter-spacing:.02em; text-shadow:0 3px 6px rgba(0,0,0,.6);
+}
+
+/* ---------- the splash at the top of a shelf ---------- */
+.shelfback{margin:0 0 14px;}
+.splash{
+  position:relative; display:flex; align-items:center; gap:26px; flex-wrap:wrap;
+  overflow:hidden; border:1px solid var(--border-soft); border-radius:16px;
+  padding:22px 26px; margin:0 0 26px;
+}
+.splash .slogo{
+  position:relative; display:block; width:min(360px,58%); height:auto;
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.5));
+}
+.splash .scopy{position:relative; display:flex; flex-direction:column; gap:7px; min-width:min(260px,100%); flex:1;}
+.splash .stag{font-size:.88rem; line-height:1.5; color:#d7e3f0; text-shadow:0 1px 3px rgba(0,0,0,.6);}
+.splash .scount{
+  font-size:.64rem; letter-spacing:.12em; text-transform:uppercase; color:#aebdcd;
+}
+.splash .scount b{font-size:.8rem; color:#f0f5fb;}
+@media (max-width:640px){
+  .splash{padding:18px; gap:14px;}
+  .splash .slogo{width:min(300px,86%);}
+  .poster .ptag{max-width:100%; font-size:.74rem;}
+  .poster .pfoot{flex-direction:column; align-items:flex-start; gap:8px;}
+}
+
+/* ---------- the three skins ---------- */
+/* Rexy Racer: asphalt, a gold flash of speed, and the flag along the bottom */
+.skin-racer{
+  background:
+    radial-gradient(120% 95% at 16% 8%, rgba(246,190,26,.22), transparent 58%),
+    radial-gradient(95% 85% at 90% 94%, rgba(206,42,124,.18), transparent 62%),
+    linear-gradient(162deg,#222935,#141921 60%,#0a0d12);
+}
+.skin-racer .art{
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 30px);
+}
+.skin-racer .art::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:14px; opacity:.5;
+  background:conic-gradient(#fff 0 25%, #10151d 0 50%, #fff 0 75%, #10151d 0) 0 0/14px 14px;
+}
+/* The League: the same race at night, in gold */
+.skin-league{
+  background:
+    radial-gradient(110% 95% at 50% -6%, rgba(246,190,26,.28), transparent 62%),
+    radial-gradient(80% 70% at 12% 100%, rgba(79,143,203,.18), transparent 60%),
+    linear-gradient(170deg,#1d2636,#101723 58%,#070a10);
+}
+.skin-league .art{
+  background:
+    repeating-linear-gradient(118deg, rgba(246,190,26,.065) 0 2px, transparent 2px 17px);
+}
+.skin-league .art::after{
+  content:""; position:absolute; left:0; right:0; bottom:0; height:14px; opacity:.62;
+  background:
+    linear-gradient(var(--gold),var(--gold)) 0 0/100% 2px no-repeat,
+    conic-gradient(#fff 0 25%, #0d131c 0 50%, #fff 0 75%, #0d131c 0) 0 2px/12px 12px;
+}
+/* Pea Shooter: a kitchen worktop, and peas all over it */
+.skin-pea{
+  background:
+    radial-gradient(120% 100% at 22% 0%, rgba(154,222,64,.26), transparent 58%),
+    radial-gradient(90% 80% at 92% 96%, rgba(246,190,26,.14), transparent 60%),
+    linear-gradient(166deg,#1b2a1c,#101a13 58%,#080d0a);
+}
+.skin-pea .art{
+  background:
+    radial-gradient(circle, rgba(154,222,64,.17) 23%, transparent 24%) 0 0/44px 44px,
+    radial-gradient(circle, rgba(154,222,64,.11) 19%, transparent 20%) 22px 22px/44px 44px;
+}
+/* whatever else turns up */
+.skin-more{ background:linear-gradient(164deg,#242c3a,#141a24 62%,#0a0d12); }
+.skin-more .art{ background:repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 2px, transparent 2px 16px); }
