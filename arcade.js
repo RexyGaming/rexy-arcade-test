@@ -197,34 +197,84 @@ function cardHTML(g) {
   </article>`;
 }
 // Cards are grouped by the game they belong to, so a game's own logo stands
-// above its levels. A Rexy Racer level is any entry that runs the shared racer
-// engine, so new levels join the group on their own with no games.json change.
+// above its levels, and each group folds away so you are not scrolling past
+// every level of every game to reach the one you want.
+//
+// A games.json entry says which group it is in with "group". Where it doesn't,
+// the url is read instead, so a new Rexy Racer level joins the racer group on
+// its own with nothing to remember - but League courses run the same engine
+// from the same folder, so those do have to say so.
 const GROUPS = [
   { id: "pea-shooter", name: "Pea Shooter", logo: "games/pea-shooter/pea-shooter-logo.webp",
     test: (g) => (g.url || "").includes("games/pea-shooter/") },
   { id: "racer", name: "Rexy Racer", logo: "art/rexy-racer-logo.webp",
     test: (g) => /(^|\/)games\/racer\//.test(g.url || "") },
+  { id: "racer-league", name: "Rexy Racer League", logo: "art/rexy-racer-league-logo.webp",
+    test: () => false },     // never guessed: a League course says so in games.json
 ];
-const groupOf = (g) => GROUPS.find((gr) => gr.test(g)) || null;
+const groupOf = (g) => GROUPS.find((gr) => gr.id === g.group)
+                    || GROUPS.find((gr) => gr.test(g)) || null;
+
+// Which panels the player has folded away, remembered between visits. Everything
+// starts open, so nothing is hidden from someone arriving for the first time.
+const SHUT_KEY = "rexyArcade.shut";
+const shut = (() => {
+  try { return new Set(JSON.parse(localStorage.getItem(SHUT_KEY) || "[]")); }
+  catch (e) { return new Set(); }
+})();
+function setShut(key, isShut) {
+  if (isShut) shut.add(key); else shut.delete(key);
+  try { localStorage.setItem(SHUT_KEY, JSON.stringify([...shut])); } catch (e) {}
+}
 
 function renderGrid() {
   if (!GAMES.length) {
     el.grid.innerHTML = `<div class="grid"><div class="placeholder muted">No games in games.json yet.</div></div>`;
     return;
   }
-  // keep games.json's order, and each group's place is where its first level sits
+  // games.json's order is kept throughout: a group sits where its first level
+  // sits, and a category where its first level sits inside that group
   const buckets = [];
   for (const g of GAMES.filter(listed)) {
     const gr = groupOf(g);
     let b = buckets.find((x) => x.group === gr);
-    if (!b) buckets.push((b = { group: gr, games: [] }));
-    b.games.push(g);
+    if (!b) buckets.push((b = { group: gr, cats: [] }));
+    const name = g.category || "";
+    let c = b.cats.find((x) => x.name === name);
+    if (!c) b.cats.push((c = { name, games: [] }));
+    c.games.push(g);
   }
+
+  const catHTML = (b, c) => {
+    // A group with everything in one unnamed category has no heading to show,
+    // and nothing to fold: the group's own panel already does that job.
+    if (!c.name) return `<div class="grid">${c.games.map(cardHTML).join("")}</div>`;
+    const key = "c:" + (b.group ? b.group.id : "-") + "/" + c.name;
+    return `<details class="catfold" data-fold="${esc(key)}"${shut.has(key) ? "" : " open"}>
+      <summary class="cathead"><span class="catname">${esc(c.name)}</span>
+        <span class="catcount">${c.games.length}</span></summary>
+      <div class="grid">${c.games.map(cardHTML).join("")}</div>
+    </details>`;
+  };
+
   el.grid.innerHTML = (TEST ? `<div class="testnote">🧪 Test mode: unreleased games are showing in this browser. <a href="?test=0">Turn it off</a></div>` : "")
-    + buckets.map((b) => `<section class="gamegroup">
-      ${b.group ? `<img class="grouplogo" src="${esc(b.group.logo)}" alt="${esc(b.group.name)}">` : ""}
-      <div class="grid">${b.games.map(cardHTML).join("")}</div>
-    </section>`).join("");
+    + buckets.map((b) => {
+      const inner = b.cats.map((c) => catHTML(b, c)).join("");
+      if (!b.group) return `<section class="gamegroup">${inner}</section>`;
+      const key = "g:" + b.group.id;
+      const n = b.cats.reduce((t, c) => t + c.games.length, 0);
+      return `<details class="gamegroup" data-fold="${esc(key)}"${shut.has(key) ? "" : " open"}>
+        <summary class="grouphead">
+          <img class="grouplogo" src="${esc(b.group.logo)}" alt="${esc(b.group.name)}">
+          <span class="groupcount">${n} level${n === 1 ? "" : "s"}</span>
+        </summary>
+        ${inner}
+      </details>`;
+    }).join("");
+
+  el.grid.querySelectorAll("details[data-fold]").forEach((d) => {
+    d.addEventListener("toggle", () => setShut(d.dataset.fold, !d.open));
+  });
   el.grid.querySelectorAll(".gcard").forEach((c) => {
     c.onclick = () => {
       if (c.dataset.soon) return;
@@ -333,6 +383,7 @@ function boardHead(bonuses) {
 }
 async function loadBoard() {
   if (!activeGame) return;
+  closeChallenge();
   boardSay("Loading…");
   try {
     const g = activeGame, hasB = !!(g.bonuses && g.bonuses.length);
@@ -353,8 +404,9 @@ async function loadBoard() {
     if (!rows.length) {
       el.boardBody.innerHTML = `<tr class="emptyRow"><td colspan="${cols}">No scores yet — set the first one.</td></tr>`;
     } else {
-      el.boardBody.innerHTML = rows.map((r) => `
-        <tr class="${r.user_id === meId ? "me" : ""}">
+      boardRows = rows;
+      el.boardBody.innerHTML = rows.map((r, i) => `
+        <tr class="${r.user_id === meId ? "me " : ""}${canChallenge(g) ? "pickable" : ""}" data-i="${i}">
           <td class="rank">${r.rank}</td>
           <td>${esc(r.display_name)}</td>
           <td class="num" style="text-align:right">${esc(formatScore(activeGame, r.score))}</td>${bCells(r)}
@@ -379,6 +431,53 @@ async function loadBoard() {
     boardSay(humanError(e), true);
   }
 }
+
+// ---------- challenge: race the lap behind a time ----------
+// A Rexy Racer League run posts its own recording with its score, so a time on
+// the board is a lap and not just a number. Click the row and the lap is
+// offered; press Challenge and it is handed to the game running next door,
+// which puts it up as the thing you are racing. The shell only fetches and
+// forwards -- what a challenge means is the game's business.
+let boardRows = [];
+const canChallenge = (g) => !!g && /(^|\/)games\/racer\//.test(g.url || "");
+
+function closeChallenge() {
+  el.boardBody.querySelectorAll("tr.chalrow").forEach((r) => r.remove());
+  el.boardBody.querySelectorAll("tr.picked").forEach((r) => r.classList.remove("picked"));
+}
+async function pickRow(tr) {
+  const row = boardRows[+tr.dataset.i], game = activeGame;
+  const was = tr.classList.contains("picked");
+  closeChallenge();
+  if (was || !row) return;                     // a second click puts it away again
+  tr.classList.add("picked");
+  const cols = tr.children.length;
+  const det = document.createElement("tr");
+  det.className = "chalrow";
+  det.innerHTML = `<td colspan="${cols}">Looking for the lap…</td>`;
+  tr.after(det);
+  let got = null;
+  try { got = await Rexy.getRunGhost(game.id, row); }
+  catch (e) { if (det.isConnected) det.firstChild.textContent = humanError(e); return; }
+  if (!det.isConnected || game !== activeGame) return;
+  if (!got) {
+    det.firstChild.textContent = "No lap was kept with this time — there is nothing to race.";
+    return;
+  }
+  det.innerHTML = `<td colspan="${cols}"><div class="chalcell">`
+    + `<button class="seg chalgo">Challenge ${esc(row.display_name)}</button>`
+    + `<span class="faint">their ${esc(formatScore(game, row.score))} lap, as they drove it</span></div></td>`;
+  det.querySelector("button").onclick = () => {
+    postToGame({ type: "rexy:challenge", id: game.id, ghost: got.ghost, name: row.display_name });
+    boardSay(`Challenging ${row.display_name} — start a race and you are on their lap.`);
+    closeChallenge();
+  };
+}
+el.boardBody.addEventListener("click", (e) => {
+  if (e.target.closest("button")) return;
+  const tr = e.target.closest("tr[data-i]");
+  if (tr && canChallenge(activeGame)) pickRow(tr);
+});
 
 // ---------- routing / game view ----------
 function postToGame(msg) {

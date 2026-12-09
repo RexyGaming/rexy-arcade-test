@@ -9,6 +9,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Sprints",
     "score": {
       "type": "time",
       "base": 600000,
@@ -27,6 +28,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Sprints",
     "score": {
       "type": "time",
       "base": 600000,
@@ -45,6 +47,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Marathons",
     "score": {
       "type": "time",
       "base": 600000,
@@ -64,6 +67,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Marathons",
     "score": {
       "type": "time",
       "base": 600000,
@@ -83,6 +87,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Marathons",
     "score": {
       "type": "time",
       "base": 600000,
@@ -101,6 +106,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "category": "Marathons",
     "score": {
       "type": "time",
       "base": 600000,
@@ -118,6 +124,7 @@
       "rexy_wheels",
       "mouse"
     ],
+    "group": "racer-league",
     "board": {
       "control": "wheels",
       "note": "The League board opens on the hand-wheels filter: a League time is a hand-wheel time. Every control is still there in the dropdown."
@@ -143,10 +150,12 @@
       "keyboard",
       "rexy_wheels"
     ],
+    "category": "Home",
     "score": {
       "type": "money",
       "note": "The damage bill in whole pounds."
     },
+    "status": "live",
     "bonuses": [
       "cupboard",
       "freezer",
@@ -156,8 +165,7 @@
       "swing",
       "toaster",
       "microwave"
-    ],
-    "status": "live"
+    ]
   },
   {
     "id": "pea-shooter-ruby",
@@ -172,10 +180,12 @@
       "keyboard",
       "rexy_wheels"
     ],
+    "category": "Home",
     "score": {
       "type": "money",
       "note": "The damage bill in whole pounds."
     },
+    "status": "live",
     "bonuses": [
       "dollhouse",
       "dolls",
@@ -198,8 +208,7 @@
       "stool",
       "electric",
       "posterfire"
-    ],
-    "status": "live"
+    ]
   },
   {
     "id": "pea-shooter-bedroom",
@@ -214,10 +223,12 @@
       "keyboard",
       "rexy_wheels"
     ],
+    "category": "Home",
     "score": {
       "type": "money",
       "note": "The damage bill in whole pounds."
     },
+    "status": "live",
     "bonuses": [
       "tv",
       "fishbowl",
@@ -233,7 +244,29 @@
       "fan",
       "drawer",
       "soaked"
+    ]
+  },
+  {
+    "id": "level-one-the-butterfly-effect",
+    "title": "Rexy Racer — Level One -  The Butterfly Effect",
+    "description": "Three laps of a figure of eight, over the bridge one way and under it the other.",
+    "thumb": "art/level-one-the-butterfly-effect.png",
+    "url": "games/racer/index.html?level=level-one-the-butterfly-effect",
+    "inputs": [
+      "rexy_wheels",
+      "mouse"
     ],
+    "group": "racer-league",
+    "board": {
+      "control": "wheels",
+      "note": "The League board opens on the hand-wheels filter: a League time is a hand-wheel time. Every control is still there in the dropdown."
+    },
+    "score": {
+      "type": "time",
+      "base": 600000,
+      "decimals": 2,
+      "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
     "status": "live"
   }
 ]

@@ -51,6 +51,12 @@
   .draftTag{position:absolute; left:50%; transform:translateX(-50%);
     top:calc(12px + var(--st,0px)); font-size:11px; letter-spacing:.14em; text-transform:uppercase;
     color:#241a00; background:var(--accent); border-radius:6px; padding:3px 8px; z-index:11}
+  #toast{position:absolute; left:50%; transform:translateX(-50%) translateY(-6px);
+    bottom:calc(26px + var(--sb,0px)); max-width:min(78vw,520px); text-align:center;
+    font:600 14px/1.35 inherit; color:#eaf0f8; background:rgba(14,18,24,.92);
+    border:1px solid rgba(126,196,255,.35); border-radius:12px; padding:9px 14px;
+    z-index:40; opacity:0; pointer-events:none; transition:opacity .22s, transform .22s}
+  #toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
 
   /* ---- the racer's own bits inside the kit's card ---- */
   .rxp-card .lvhead{background:#121821; border-radius:16px; padding:11px 14px 12px; margin:0 0 12px}
@@ -205,6 +211,9 @@ const PAL = {
   cone:    {base:'#28231d', body:'#a95c3c', band:'#bdb7b1', tip:'#8d482a'},
   barrel:  {rim:'#3a2a1e', body:'#553522', hoop:'#b5713a', top:'#704931'},
   barrier: {body:'#716c66', edge:'#302d2b', light:'#8c8580'},
+  tyres:   {body:'#23252a', edge:'#0d0e11', hoop:'#3c4149', paint:'#d8dde4'},
+  // painted ground, laid over the road as a wash so the tarmac still reads
+  zone:    {ice:{fill:'rgba(120,200,255,.22)', edge:'rgba(143,212,255,.55)'}},
   grave:   {stone:'#6b7481', shade:'#4a525d', mark:'#2a2f38'}
 };
 
@@ -285,6 +294,99 @@ function sfxCoin(){
 // ---------- geometry, built once the level has loaded ----------
 let B={x0:-1e4,y0:-1e4,x1:1e4,y1:1e4};
 let ROAD_PATHS=[], KERB_PATH=null, FIN={rows:6, clip:false}, MINI_B=null;
+let RUMBLE=[];      // red-and-white kerbing, laid on the inside of every corner
+
+// A real circuit paints the inside of its corners red and white, and that is
+// what tells you a corner is coming and where its apex is. In League the course
+// does it for itself: nobody should have to place kerbing by hand on a loop the
+// generator drew.
+//
+// The inside of a corner is simply the side the road is turning towards, so the
+// turn at each point gives both whether to paint and which edge to paint on.
+// Blocks alternate along the kerb by distance travelled, not by point index, so
+// they stay the same size however finely the road happens to be sampled.
+const RUMBLE_CFG = { minTurn: 0.009, full: 0.030, block: 46, depth: 30, lead: 3 };
+function buildRumble(){
+  RUMBLE=[];
+  if(!IS_LEAGUE) return;
+  for(const r of TRACK.roads){
+    const p=r.p, n=p.length;
+    if(n<5) continue;
+    const closed = Math.hypot(p[0][0]-p[n-1][0], p[0][1]-p[n-1][1]) < 1;
+    const at = i => p[closed ? ((i%(n-1))+(n-1))%(n-1) : Math.max(0,Math.min(n-1,i))];
+    // turn and step at every point, smoothed over a few samples so a spline's own
+    // ripple between waypoints does not read as a string of tiny corners
+    const turn=[], step=[];
+    for(let i=0;i<n;i++){
+      const a=at(i-RUMBLE_CFG.lead), b=at(i), c=at(i+RUMBLE_CFG.lead);
+      const a1=Math.atan2(b[1]-a[1], b[0]-a[0]), a2=Math.atan2(c[1]-b[1], c[0]-b[0]);
+      let t=a2-a1; while(t>Math.PI)t-=Math.PI*2; while(t<-Math.PI)t+=Math.PI*2;
+      turn.push(t);
+      step.push(Math.hypot(c[0]-a[0], c[1]-a[1])/(2*RUMBLE_CFG.lead) || 1);
+    }
+    let run=0;
+    for(let i=0;i<n;i++){
+      const t=turn[i], mag=Math.abs(t);
+      run += step[i];
+      if(mag < RUMBLE_CFG.minTurn) continue;
+      // how far in from the edge, and how strongly - a gentle bend gets a
+      // shorter kerb than a hairpin, the way a real circuit does
+      const k=Math.min(1,(mag-RUMBLE_CFG.minTurn)/(RUMBLE_CFG.full-RUMBLE_CFG.minTurn));
+      const a=at(i-1), b=at(i+1);
+      let dx=b[0]-a[0], dy=b[1]-a[1];
+      const dl=Math.hypot(dx,dy)||1; dx/=dl; dy/=dl;
+      // The normal towards the INSIDE of the turn. Which side that is follows
+      // from the sign of the turn, and the canvas has y pointing down, so it is
+      // the opposite of what the same expression would mean on paper. Checked
+      // against a circle driven both ways round: every block lands inside it.
+      const sx = t>0 ? -dy : dy, sy = t>0 ? dx : -dx;
+      const edge = r.w/2;
+      const q = at(i);
+      RUMBLE.push({ x:q[0]+sx*(edge-RUMBLE_CFG.depth*0.5*k), y:q[1]+sy*(edge-RUMBLE_CFG.depth*0.5*k),
+                    dx:dx, dy:dy, w:step[i]*1.25, d:RUMBLE_CFG.depth*k,
+                    on: Math.floor(run/RUMBLE_CFG.block)%2===0 });
+    }
+  }
+}
+// ---------- the arrows painted on the road ----------
+// Which way round the lap goes is the direction the course's own points run in,
+// because that is the direction progress is counted in. Painting it on the road
+// means nobody has to be told, and nobody drives a flying lap the wrong way.
+let ARROWS=[];
+const ARROW_CFG = { gap: 1100, len: 150, wide: 0.34, back: 0.42 };
+function buildArrows(){
+  ARROWS=[];
+  if(!IS_LEAGUE || !PATH) return;
+  const n=Math.max(2, Math.round(PATH.total/ARROW_CFG.gap));
+  for(let k=0;k<n;k++){
+    const at=pathPoint(PATH.total*k/n);
+    // never paint one where it would be hidden under a bridge deck anyway
+    if(DECKS.some(D=>Math.abs(arcDelta(PATH.total*k/n, D.under))<D.reach)) continue;
+    ARROWS.push({ x:at.x, y:at.y, c:Math.cos(at.heading), s:Math.sin(at.heading) });
+  }
+}
+function drawArrows(){
+  if(!ARROWS.length) return;
+  const L=ARROW_CFG.len, half=PATH.w*ARROW_CFG.wide/2;
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,.22)';
+  for(const a of ARROWS){
+    // a chevron: tip forward along the road, two barbs swept back
+    const fx=a.c, fy=a.s, nx=-a.s, ny=a.c;
+    const tipx=a.x+fx*L*0.5, tipy=a.y+fy*L*0.5;
+    const bx=a.x-fx*L*0.5, by=a.y-fy*L*0.5;
+    const inx=a.x-fx*L*(0.5-ARROW_CFG.back), iny=a.y-fy*L*(0.5-ARROW_CFG.back);
+    ctx.beginPath();
+    ctx.moveTo(tipx, tipy);
+    ctx.lineTo(bx+nx*half, by+ny*half);
+    ctx.lineTo(inx, iny);
+    ctx.lineTo(bx-nx*half, by-ny*half);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function prepareGeometry(){
   W = RacerCore.buildWorld(TRACK);
   B = W.bounds(2400);    // generous blank apron so the marker never nears a screen edge
@@ -309,11 +411,25 @@ function prepareGeometry(){
   // only a closed road to go round. gates[0], where a level still has one, is
   // kept purely as the start/finish line to draw.
   IS_LEAGUE = TRACK.mode==='league';
-  GATES = (IS_LEAGUE && TRACK.gates.length) ? [TRACK.gates[0]] : [];
+  // A League car is a racing car and takes up a real share of the road, where a
+  // time trial's marker is a dot to thread through gaps with. Everything reads
+  // the radius off CFG - collisions, how much of you is on the grass, where the
+  // starting grid puts two of you, how big you are drawn - so setting it here
+  // once is the whole change, and a trial level loaded afterwards gets the
+  // original back because this runs on every level.
+  CFG.markerR = RacerCore.RULES.markerR * (IS_LEAGUE ? LG.carScale : 1);
+  // gates[0] is the start/finish line. Any gate after it is a marker line
+  // painted across the road - nothing to cross and nothing to miss, but it
+  // tells you where you are round the lap, which is what a circuit's own
+  // sector lines do.
+  GATES = IS_LEAGUE ? TRACK.gates.slice(0) : [];
   GATE_INFO = GATES.map(g=>RacerCore.gateInfo(g));
   buildPath();
   if(IS_LEAGUE && !PATH) IS_LEAGUE = false;      // no loop to go round after all
   buildDecks();
+  buildRumble();        // these two only happen in League, which is settled above
+  buildArrows();        // ...and arrows come after the decks, so none is painted
+                        //    where a deck would cover it anyway
 }
 
 let DPR=1;
@@ -368,7 +484,15 @@ function mkState(i){ return {
   // League only: how much of your hand's movement is reaching the road right
   // now, and the stop/ramp a solid barrier puts you through
   grip:1, stopT:0, rampT:0, onSolid:false,
-  lap:1, s:null, s0:0, prog:0,
+  // League only: the knock a tyre wall takes out of you, and the wind-up back
+  // to full speed afterwards. onTyres is whether they are already touching the
+  // wall, so leaning on one is a single knock rather than one every frame.
+  tyreT:0, tyreRampT:0, onTyres:false,
+  // the ground under them (0 = dry road, towards 1 = sliding), the travel they
+  // are carrying so a slide can keep going, and how far the control grid has
+  // turned away from square
+  slip:0, kx:0, ky:0, frame:0,
+  lap:1, s:null, s0:0, prog:0, lapFlash:0,
   // ghosts: this run's own recording, and where on the raced ghost's line this
   // player was last matched (so the gap search only ever looks nearby)
   rec:null, gi:0, gap:null,
@@ -412,7 +536,9 @@ function resetPlayer(p, slot){
   p.heading=0; p.chompDist=0; p.lastMoveAt=0; p.lastChompCycle=-1;
   p.coinsGot=TRACK.coins.map(()=>false); p.bonus=0;
   p.grip=1; p.stopT=0; p.rampT=0; p.onSolid=false;
-  startProgress(p);
+  p.tyreT=0; p.tyreRampT=0; p.onTyres=false;
+  p.slip=0; p.kx=0; p.ky=0; p.frame=0;
+  startProgress(p); p.lapFlash=0;
   p.rec={pts:[], n:0}; p.gi=0; p.gap=null;
   p.celT=0; p.fw=[]; p.fwNext=0; p.zoom0=null; p.result=null;
   p.mvx=0; p.mvy=0; p.ppx=p.px; p.ppy=p.py;
@@ -450,7 +576,9 @@ function finishDeath(){
   // run again, and the same line should always be worth the same time
   S.coinsGot=TRACK.coins.map(()=>false); S.bonus=0;
   S.grip=1; S.stopT=0; S.rampT=0; S.onSolid=false;
-  startProgress(S);
+  S.tyreT=0; S.tyreRampT=0; S.onTyres=false;
+  S.slip=0; S.kx=0; S.ky=0; S.frame=0;
+  startProgress(S); S.lapFlash=0;
   S.rec={pts:[], n:0}; S.gi=0; S.gap=null;
   centreCam(); keepView();
   S.phase='lights'; S.lightT=0; S.lightStage=-1;   // run the lights again before letting go
@@ -629,13 +757,123 @@ function regradeGhost(from, to){
   ghostSavedAs=to;
 }
 
+// A line across the bottom of the screen, for the things that are worth saying
+// once and are nobody's business after that.
+let toastT=0;
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; document.body.appendChild(t); }
+  t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove('on'), 4200);
+}
+
 // ---------- who you are racing ----------
 // League is always a ghost race, and the ghost is whoever you are challenging
 // for their place on the board. CHALLENGE is the one thing the leaderboard side
 // has to fill in; until it does, League races your own best round the course,
 // which is also what a fresh board will hold once Rob's lap is laid down.
 let CHALLENGE=null;
-function raceGhost(){ return (IS_LEAGUE && CHALLENGE) ? CHALLENGE : bestGhost(); }
+let CHALLENGE_OF='';      // whose lap it is, for the card and the toast
+
+// The course's own ghost: a lap shipped with the level, at games/racer/ghosts/
+// <level>.json, so a League course has somebody to race the very first time
+// anyone opens it rather than an empty track and no Gap. Yours takes over as
+// soon as you have set one - the point of the packaged lap is the benchmark on
+// day one, not to be raced forever.
+let PACK_GHOST=null;
+async function loadPackGhost(){
+  PACK_GHOST=null;
+  if(!IS_LEAGUE) return;
+  try{
+    const r=await fetch('ghosts/'+encodeURIComponent(LEVEL_ID)+'.json', {cache:'no-cache'});
+    if(!r.ok) return;                       // no packaged lap for this course
+    PACK_GHOST=unpackGhost(await r.json());
+  }catch(e){ PACK_GHOST=null; }             // never let a missing ghost stop the race
+}
+// Everything there is to race round here, quickest first: a lap taken off the
+// board, every lap of your own on the shelf, and the one shipped with the
+// course. A League race always has one of these on it; a trial only ever
+// shadows your own best.
+function ghostOptions(){
+  const out=[];
+  if(IS_LEAGUE && CHALLENGE)
+    out.push({ id:'board', g:CHALLENGE, name:CHALLENGE_OF||CHALLENGE.name||'The board',
+               time:CHALLENGE.time, tag:'board', control:CHALLENGE.control });
+  for(const c of (CONTROLS||[]).map(x=>x[0]).concat(Object.keys(CTL_NAME))){
+    if(out.some(o=>o.id==='ctl:'+c)) continue;
+    const g=bestGhost(c);
+    if(g) out.push({ id:'ctl:'+c, g:g, name:g.name||'Your best', time:g.time,
+                     tag:'yours', control:c });
+  }
+  if(IS_LEAGUE && PACK_GHOST)
+    out.push({ id:'pack', g:PACK_GHOST, name:PACK_GHOST.name||'Course ghost',
+               time:PACK_GHOST.time, tag:'course', control:PACK_GHOST.control });
+  return out.sort((a,b)=>a.time-b.time);
+}
+// The one a race will actually be run against. Left alone it is the quickest
+// lap anybody has put down here, which is what a League race is for.
+function pickedGhost(){
+  const opts=ghostOptions();
+  if(!opts.length) return null;
+  return opts.find(o=>o.id===setupGhost) || opts[0];
+}
+function raceGhost(){
+  const o=pickedGhost();
+  if(o) return o.g;
+  return bestGhost() || (IS_LEAGUE ? PACK_GHOST : null);
+}
+
+// A lap handed to us from outside: the shell sends one when somebody presses
+// Challenge on a time on the board. `who` is the name on that row, because the
+// name inside a packed ghost is whatever was typed when it was set and the
+// board's own column is the one the player is looking at.
+function takeChallenge(packed, who, quiet){
+  const g=unpackGhost(packed);
+  if(!g){ if(!quiet) toast('That time has no lap recorded with it.'); return false; }
+  // A course is only as long as it is: a 3-lap lap is not a 10-lap one, and a
+  // ghost from a different course is not a ghost at all.
+  if(packed.level && packed.level!==LEVEL_ID){
+    if(!quiet) toast('That time was set on a different course.'); return false;
+  }
+  CHALLENGE=g; CHALLENGE_OF=(who||g.name||'').slice(0,24);
+  setupGhost='board';
+  if(!quiet) toast('Challenging '+(CHALLENGE_OF||'the board')+' \u2014 '+g.time.toFixed(2)+'s');
+  // if the setup card is open, it is showing the old list
+  if(setupFor && (rp.state==='menu'||rp.state==='over')) rp.showCard(setupCard(), onSetup);
+  try{ window.parent.postMessage({ type:'rexy:challenged', id:GAME_ID,
+                                   name:CHALLENGE_OF, time:g.time }, location.origin); }catch(e){}
+  return true;
+}
+
+// The quickest lap on the board, armed without anybody asking. Quiet about it:
+// it is the ordinary state of a League course, not an event.
+async function loadBoardGhost(Rexy){
+  try{
+    const rows=await Rexy.getLeaderboard(GAME_ID, 'all', 'all', 5);
+    for(const r of (rows||[])){
+      const got=await Rexy.getRunGhost(GAME_ID, r);
+      if(got && takeChallenge(got.ghost, r.display_name, true)) return;
+    }
+  }catch(e){}      // a board that is not up must never stop a race
+}
+
+// Recording the course's ghost. Rob drives the benchmark lap and saves it as a
+// file to ship with the level; it is not something a player ever needs, so the
+// button only appears with ?ghost on the url.
+const GHOST_REC = new URLSearchParams(location.search).has('ghost');
+function downloadGhost(){
+  const q=active().find(x=>x.result) || S;
+  const g=packGhost(q, q.result ? q.result.total : q.elapsed);
+  if(!g){ toast && toast('Nothing recorded to save.'); return; }
+  g.control=defaultControl(q.i);
+  const blob=new Blob([JSON.stringify(g)], {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=LEVEL_ID+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
 // A run is starting: decide what is being raced, and whether the two Clappys
 // can touch each other.
 function armGhost(n){
@@ -712,7 +950,7 @@ function drawGhost(under){
   if(!G || p.phase==='menu' || p.phase==='loading') return;
   const g=ghostAt(p.elapsed);
   if(!g) return;
-  if(under!==undefined && underDeck(ghostArc(G, g))!==under) return;
+  if(under!==undefined && underDeck(ghostArc(G, g), g.x, g.y)!==under) return;
   const x=SX(g.x), y=SY(g.y), d=CFG.markerR*2*cam.s;
   const fade=g.done ? 0.4 : 1;
   ctx.save();
@@ -797,7 +1035,21 @@ function applyMove(p, sx, sy){
   // answer to it changes - which is what makes a mistake cost time, not the run.
   const gain = DPR/(p.cs||1) * (IS_LEAGUE ? p.grip : 1);
   let mx=sx*gain, my=sy*gain;
-  if(!mx && !my) return;
+  // On ice the grid that decides left, right, up and down turns with the car,
+  // so what reaches the road is the hand's movement rotated into whatever grid
+  // the car is on right now. On tarmac the frame is square and this does nothing.
+  if(IS_LEAGUE && p.frame){
+    const c=Math.cos(p.frame), sn=Math.sin(p.frame);
+    const rx=mx*c - my*sn, ry=mx*sn + my*c;
+    mx=rx; my=ry;
+  }
+  if(IS_LEAGUE && p.slip>0){
+    // A slide is mostly last frame with a little of the hand mixed in, so the
+    // car lags what you ask for and keeps going after you have stopped asking.
+    mx = p.kx*p.slip + mx*(1-p.slip);
+    my = p.ky*p.slip + my*(1-p.slip);
+  }
+  if(!mx && !my){ p.kx*=0.86; p.ky*=0.86; return; }
   let mag=Math.hypot(mx,my);
   if(mag > CFG.warpStep) return;
   if(mag > CFG.maxStep){ const k=CFG.maxStep/mag; mx*=k; my*=k; mag=CFG.maxStep; }
@@ -815,6 +1067,7 @@ function applyMove(p, sx, sy){
   const nx=Math.max(B.x0,Math.min(B.x1,p.px+mx)), ny=Math.max(B.y0,Math.min(B.y1,p.py+my));
   p.mvx=nx-p.px; p.mvy=ny-p.py;
   p.px=nx; p.py=ny;
+  p.kx=p.mvx; p.ky=p.mvy;     // what to carry if the wheels are taken away
 }
 
 // Both Clappys are solid. Where they overlap they push apart along the line
@@ -1102,18 +1355,8 @@ const ctlName = c => { const f=CONTROLS && CONTROLS.find(x=>x[0]===c); return (f
 // ============================================================
 let setupFor=0;          // how many players the card is being filled in for
 let setupWho=0;          // which player is choosing right now
-let setupGhost=null;     // the control whose ghost a 1P race is chasing
+let setupGhost=null;     // which ghost a 1P race is chasing: an id from ghostOptions
 
-// every ghost on the shelf for this course, best first
-function ghostShelf(){
-  const out=[];
-  for(const c of (CONTROLS||[]).map(x=>x[0]).concat(Object.keys(CTL_NAME))){
-    if(out.some(g=>g.control===c)) continue;
-    const g=bestGhost(c);
-    if(g) out.push({control:c, time:g.time, name:g.name, car:g.car});
-  }
-  return out.sort((a,b)=>a.time-b.time);
-}
 function carGrid(){
   const taken = setupFor>1 ? carIds : [];
   return CARS.cars.map(c=>{
@@ -1138,16 +1381,18 @@ function carStats(car){
     + (car.quip?'<div class="carquip">\u201c'+esc(car.quip)+'\u201d</div>':'')
     + (bars?'<div class="carstats">'+bars+'</div>':'');
 }
+const GHOST_TAG={ board:'from the board', yours:'your best', course:'course ghost' };
 function ghostPick(){
-  const shelf=ghostShelf();
+  const shelf=ghostOptions();
   if(!shelf.length)
     return '<div class="ghostpick"><div class="note">Nothing has been driven round here yet, '
          + 'so this run is the one that lays the ghost down. Come back and it will be waiting for you.</div></div>';
-  if(setupGhost==null || !shelf.some(g=>g.control===setupGhost)) setupGhost=shelf[0].control;
+  const on=pickedGhost();
+  setupGhost=on.id;
   const opts=shelf.map(g=>
-    '<button class="seg sm'+(g.control===setupGhost?' on':'')+'" data-m="gh:'+g.control+'">'
-    + '\ud83d\udc7b '+esc(g.name||'Your best')+' \u2014 '+g.time.toFixed(2)+'s'
-    + '<small>'+esc(ctlName(g.control))+'</small></button>').join('');
+    '<button class="seg sm'+(g.id===on.id?' on':'')+'" data-m="gh:'+g.id+'">'
+    + '\ud83d\udc7b '+esc(g.name)+' \u2014 '+g.time.toFixed(2)+'s'
+    + '<small>'+esc(GHOST_TAG[g.tag]||ctlName(g.control))+'</small></button>').join('');
   return '<div class="ghostpick"><div class="pickhead">Racing against</div>'
        + '<div class="ghostrow">'+opts+'</div></div>';
 }
@@ -1178,6 +1423,13 @@ function setupCard(){
 function leagueMenuCard(){
   const card=document.getElementById('card');
   if(!card || !IS_LEAGUE) return;
+  // A League course flies the League logo. The kit is handed its logo when it
+  // is built, which is before any level has loaded, so the swap has to happen
+  // here on the card the kit has just drawn - same reason the mode buttons are
+  // moved below rather than asked for up front.
+  const badge=card.querySelector('.rxp-gamelogo');
+  if(badge && !/league/.test(badge.getAttribute('src')||''))
+    badge.src='rexy-racer-league-logo.webp';
   // 1. Play goes to the setup card, not straight into a race. The kit hands
   //    anything it does not recognise to onMenu, so renaming is all it takes.
   for(const n of ['1','2']){
@@ -1222,32 +1474,46 @@ function ghostRow(){
                      : 'nothing recorded on the '+esc(ctlName(c))+' yet \u2014 finish a run and it becomes the ghost to beat.')
               : 'no ghost \u2014 just you and the clock.')
     +' <b>2 players:</b> '
-    +(ghostOn ? 'the Clappys pass through each other.' : 'the Clappys are solid \u2014 barge your way past.')
+    +(ghostOn ? (IS_LEAGUE?'you pass through each other and both race the ghost.':'the Clappys pass through each other.')
+              : 'the Clappys are solid \u2014 barge your way past.')
     +'</div>';
   return h;
 }
 function howTo(){
   // League is a different set of rules on the same engine, so it gets its own
   // three lines: nothing can kill you, and every mistake costs you grip instead.
+  const has = t => TRACK && TRACK.obstacles.some(o=>o.t===t);
+  const icy = TRACK && (TRACK.zones||[]).some(z=>z.t==='ice');
   const lines = IS_LEAGUE ? [
-    ['\ud83c\udfc1','You are <b>Clappy</b>, and he follows your hand exactly \u2014 you <b>are</b> the cursor.'],
-    ['\ud83d\udd01','<b>'+(TRACK?TRACK.laps:10)+' laps</b>, run straight through \u2014 no gates, nothing to aim at. Just keep going round the right way and the laps count themselves.'],
-    ['\ud83c\udf3f','Nothing is fatal here. On the <b>grass</b> you keep going at a quarter speed; a <b>cone</b> drops you to 40%; a <b>barrel or barrier</b> stops you dead for half a second. No penalties \u2014 mistakes just cost you time.'],
+    ['\ud83c\udfce\ufe0f','You are the <b>car</b>, and it goes exactly where your hand goes \u2014 no throttle, no steering, just the wheels. It always points the way it is travelling, so the way you move <b>is</b> the way you drive.'],
+    ['\ud83d\udd01','<b>'+(TRACK?TRACK.laps:10)+' laps</b>, run straight through \u2014 no gates, nothing to aim at. Keep going round the right way and the laps count themselves: the <b>Lap</b> on the HUD, and a call across the screen each time one goes by.'],
+    ['\u27a1\ufe0f','The course is <b>painted</b>: arrows on the road show the way round, red and white kerbs line the inside of every corner, and a line across the track marks each sector. The chequer is the start and finish.'],
+    ['\ud83d\udc7b','<b>Every League race is against a ghost.</b> That is the whole point of it: the same course, the same recorded lap, the same car on it \u2014 so the times actually mean something next to each other. The <b>Gap</b> on the HUD is how far up or down on it you are, right now.'],
+    ['\ud83c\udfc6','<b>The League table.</b> Only your <b>best</b> lap counts, and you hold <b>one place per control</b> \u2014 your wheel time and your mouse time are separate entries, so nobody loses their place by having a go on something else. A League time is a <b>hand-wheel</b> time, so the table opens on the hand-wheels board; every other control is still there in the dropdown.'],
+    ['\ud83d\udc65','In <b>2 players</b> you pick <b>different cars</b>, and you both race the ghost rather than each other \u2014 that is what keeps it fair. Afterwards you each get the choice of putting your time on the table, and the lap you just drove is saved as a ghost either way.'],
+    ['\ud83c\udf3f','<b>Nothing here can kill you.</b> Every mistake costs you speed and so costs you time, which is penalty enough. The <b>grass</b> takes your speed in proportion to how much of the car is on it, down to a quarter with all of it; a <b>cone</b> drops you to 40% as you shoulder it aside; a <b>barrel or barrier</b> hit square-on stops you dead for half a second, though catch one a glancing blow and you will ride round it for the cost of a little speed.'],
   ] : [
     ['\ud83c\udfc1','You are <b>Clappy</b>, and he follows your hand exactly \u2014 you <b>are</b> the cursor.'],
     ['\ud83d\udea7','Clip the border or a cone and the <b>penalty clock runs</b>; the marker glows red first as a warning.'],
     ['\ud83d\udc80','Go right through something, or stray well off the track, and you are <b>out</b> \u2014 the run starts over, coins and all.'],
   ];
+  if(IS_LEAGUE && has('tyres'))
+    lines.push(['\ud83d\udee2\ufe0f','A <b>tyre wall</b> gives. Touch one and it knocks your speed down for a quarter of a second and then you wind back up \u2014 the cheapest mistake on the course, and the reason the tyres are there is to mark the edge of the road rather than to end your lap.']);
+  if(IS_LEAGUE && icy)
+    lines.push(['\ud83e\uddca','On the <b>slippery</b> patches the car stops doing as it is told: it carries on after your hand has stopped, and left, right, up and down slowly turn with it as it slides. Get back on dry road and everything snaps square again.']);
+  if(IS_LEAGUE)
+    lines.push(['\ud83d\udfe5','<b>Red and white kerbs</b> mark the inside of every corner. They are not a hazard \u2014 they are there to show you where the apex is.']);
   if(IS_LEAGUE && DECKS.length)
     lines.push(['\ud83c\udf09','The course crosses itself on a <b>bridge</b>. One lap takes you over the top, the next bit takes you under \u2014 and you vanish for a moment while you are down there.']);
   if(TRACK && TRACK.coins.length)
     lines.push(['\ud83e\ude99','Eat the <b>gold coins</b> for a time bonus \u2014 if you dare reach for them.']);
   if(TRACK) for(const t of TRACK.tips) lines.push(['\u203a', richText(t)]);
   lines.push(['\u2328\ufe0f','<b>Esc</b> pauses. <b>F</b> is full screen.']);
-  lines.push(['\ud83d\udc65','In <b>2 players</b> you both race the same course at once, side by side. The Clappys are solid \u2014 <b>barge your way past</b>, unless <b>Ghost mode</b> is on.']);
-  lines.push(['\ud83d\udc7b','<b>Ghost mode</b> replays a recorded run beside you. '
-    +(IS_LEAGUE ? 'In League it is always on, and the ghost is the player whose place you are after.'
-                : 'On your own that is your own best lap \u2014 the <b>Gap</b> on the HUD says how far ahead of it you are.')]);
+  // League has already had both of these said properly, in its own words
+  if(!IS_LEAGUE){
+    lines.push(['\ud83d\udc65','In <b>2 players</b> you both race the same course at once, side by side. The Clappys are solid \u2014 <b>barge your way past</b>, unless <b>Ghost mode</b> is on.']);
+    lines.push(['\ud83d\udc7b','<b>Ghost mode</b> replays a recorded run beside you. On your own that is your own best lap \u2014 the <b>Gap</b> on the HUD says how far ahead of it you are.']);
+  }
   return lines;
 }
 
@@ -1326,6 +1592,11 @@ function resultCard(){
     h+='<div class="unposted">This time is <b>not on the board yet</b>. '
       +(rp.count>1?'Each of you can put a name in above and post before you leave.'
                   :'Put your name in above and post it, or it goes nowhere.')+'</div>';
+  if(GHOST_REC && IS_LEAGUE)
+    h+='<div class="note">Save this lap as the course ghost and drop the file in '
+      +'<b>games/racer/ghosts/'+esc(LEVEL_ID)+'.json</b>. Everyone who opens the course then races it '
+      +'until they have set a time of their own.'
+      +'<div class="postrow"><button class="seg sm" data-m="ghostfile">\ud83d\udc7b Save course ghost</button></div></div>';
   h+='<div class="rxp-modes modes"><button data-m="again">'+(n>1?'Race again':'Run again')
     +'</button><button class="ghost" data-m="menu">Menu</button>'
     +(IN_ARCADE?'<button class="ghost" data-m="exit">\u2190 Exit to arcade</button>':'')+'</div>';
@@ -1377,6 +1648,7 @@ function drawResultCard(){
 }
 function onResultBtn(m){
   if(m==='again'){ rp.start(rp.count); return; }
+  if(m==='ghostfile'){ downloadGhost(); return; }
   if(m==='menu'){ rp.menu(); return; }
   if(m==='exit'){ exitToArcade(); return; }
   const k=/^post([01])$/.exec(m);
@@ -1411,7 +1683,10 @@ async function postRun(q){
   if(rp.device(q.i)==='mouse') store.set('rexyControl', control);
   r.note='Posting\u2026'; r.err=false; drawResultCard();
   try{
-    const res=await window.RexyArcade.submit(r.total, control, typed);
+    // A League run posts its own recording with it, so the time on the board
+    // is a lap somebody else can go after rather than just a number.
+    const res=await window.RexyArcade.submit(r.total, control, typed,
+                                             IS_LEAGUE ? packGhost(q, r.total) : null);
     saveLocal(q, (res.nameIgnored?'':typed) || window.RexyArcade.displayName || 'You');
     // The board holds one row per player per control, so the rank that comes
     // back is their place on the control they just played, not a count of
@@ -1587,17 +1862,30 @@ function leagueHazards(dt, now){
   // asked with a couple of units to spare - without that, every frame reads as a
   // fresh collision and a barrel would stop you again and again for ever.
   const LATCH=3;
+  const tvx=S.px-S.ppx, tvy=S.py-S.ppy, tvl=Math.hypot(tvx,tvy);
   const hits=W.obstacleContacts(S.px,S.py,R+LATCH);
-  let soft=false, solid=false, leaning=false;
+  let soft=false, solid=false, leaning=false, glance=false, caught=false;
   for(const h of hits){
-    if(RacerCore.LEAGUE_SOFT[h.o.t]) { if(h.gap<R) soft=true; continue; }
+    const kind=RacerCore.hitKind(h.o.t);
+    if(kind==='soft'){ if(h.gap<R) soft=true; continue; }   // shouldered aside
     leaning=true;
     if(h.gap>=R) continue;                 // near it, but not actually into it
-    solid=true;
     const n=W.obstacleNearest(h.o,S.px,S.py);
     let nx=S.px-n[0], ny=S.py-n[1], d=Math.hypot(nx,ny);
     if(d<1e-6){ nx=S.px-h.o.x; ny=S.py-h.o.y; d=Math.hypot(nx,ny)||1; }
-    S.px=n[0]+nx/d*R; S.py=n[1]+ny/d*R;
+    nx/=d; ny/=d;
+    S.px=n[0]+nx*R; S.py=n[1]+ny*R;
+    // How much of the way you were going was INTO the face you hit. Driving
+    // straight at a wall and brushing past one are not the same mistake and
+    // should not cost the same, so the face decides which it was.
+    const into = tvl>1e-6 ? -(tvx*nx + tvy*ny)/tvl : 1;
+    if(kind==='tyres'){
+      caught=true;            // they have hold of you now, and they keep it
+    } else if(into >= LG.squareOn){
+      solid=true;                          // square-on: it does not move, so you stop
+    } else {
+      glance=true;                         // a brush along the face: it costs speed, not the run
+    }
   }
   // only a fresh contact costs you the stop: leaning on a barrel is already
   // costing you everything it can
@@ -1605,11 +1893,50 @@ function leagueHazards(dt, now){
     S.stopT=LG.stopTime; S.rampT=0; S.touches++;
     if(now-lastTick>200){ lastTick=now; play('tick',0.6); }
   }
+  // A tyre wall costs you a fixed quarter-second knock on contact, and only on
+  // a fresh one: run along the side of a wall and you pay for touching it, not
+  // for every frame you were touching it.
+  if(caught && !S.onTyres){
+    S.tyreT=LG.tyreTime; S.tyreRampT=0; S.touches++;
+    if(now-lastTick>200){ lastTick=now; play('tick',0.75); }
+  }
+  S.onTyres=caught;
   S.onSolid=leaning;
 
+  // ---- the ground underneath ----
+  // Grass is paid for by how much of the car is standing on it, not by where
+  // its middle happens to be: a wheel on the verge should not cost what all
+  // four wheels on it costs.
+  const grassFrac=RacerCore.discFraction(edgeGap, R);
+  const cover=W.zoneCover(S.px, S.py, R);
+  const iceFrac=cover.ice||0;
+  S.slip = LG.iceSlide * iceFrac;
+
+  // The control grid: square to the screen on tarmac, and turning with the car
+  // while it slides. Back on solid road it snaps square again, and the car is
+  // once more pointing the way it is going.
+  {
+    const want = iceFrac>0.02 ? S.heading : 0;
+    let d = want - S.frame;
+    while(d> Math.PI) d-=Math.PI*2;
+    while(d<-Math.PI) d+=Math.PI*2;
+    const rate = (iceFrac>0.02 ? LG.iceTurn : LG.iceSnap) * dt;
+    S.frame += Math.abs(d)<=rate ? d : Math.sign(d)*rate;
+  }
+
   let grip=1;
-  if(edgeGap>0) grip=Math.min(grip, LG.grassGrip);     // centre off the tarmac
-  if(soft)      grip=Math.min(grip, LG.coneGrip);
+  if(grassFrac>0) grip=Math.min(grip, 1 + grassFrac*(LG.grassGrip-1));
+  if(soft)       grip=Math.min(grip, LG.coneGrip);
+  if(glance)     grip=Math.min(grip, LG.slideKeep);
+  // the tyre knock, and the wind-up out of it
+  if(S.tyreT>0){
+    S.tyreT=Math.max(0,S.tyreT-dt);
+    grip=Math.min(grip, LG.tyreGrip);
+    if(S.tyreT<=0) S.tyreRampT=LG.tyreRamp;
+  } else if(S.tyreRampT>0){
+    S.tyreRampT=Math.max(0,S.tyreRampT-dt);
+    grip=Math.min(grip, LG.tyreGrip+(1-LG.tyreGrip)*(1-S.tyreRampT/LG.tyreRamp));
+  }
   if(S.stopT>0){
     S.stopT=Math.max(0,S.stopT-dt);
     grip=0;
@@ -1622,13 +1949,11 @@ function leagueHazards(dt, now){
 
   // The red is how much trouble you are in, not a warning of a death that
   // cannot come: deeper onto the grass burns brighter, and a barrier is full red.
-  const deep=Math.max(0, edgeGap+R)/(R*2);
-  const target=Math.min(1, Math.max(leaning||S.stopT>0 ? 1 : 0, soft ? 0.6 : 0, deep));
-  S.flash += (target-S.flash) * Math.min(1, dt*8);
-  S.penalising=false; S.wasPenalising=false;           // no penalty clock in League
-  const obsGap=W.obstacleGap(S.px,S.py);
-  S.warning=(edgeGap+R>-CFG.warnBand)||(obsGap<R+CFG.warnBand);
-  S.warnGlow=S.warning?Math.min(1,S.warnGlow+dt*6):Math.max(0,S.warnGlow-dt*4);
+  // Nothing flashes red in League. A time trial warns you because a mistake can
+  // end the run; here a mistake only costs you speed, and you can feel that in
+  // the wheels the moment it happens. Being shouted at as well is just noise.
+  S.flash=0; S.warnGlow=0; S.warning=false;
+  S.penalising=false; S.wasPenalising=false;           // no penalty clock either
 }
 
 // ============================================================
@@ -1758,7 +2083,7 @@ function updateProgress(p){
   p.prog += d;
   p.s = at.s;
   const want=Math.floor(p.prog/PATH.total)+1;
-  if(want>p.lap && want<=TRACK.laps){ p.lap=want; play('medal',0.5); }
+  if(want>p.lap && want<=TRACK.laps){ p.lap=want; p.lapFlash=LAP_FLASH; play('medal',0.5); }
   else if(want<p.lap && want>=1) p.lap=want;  // they reversed back over the line
   if(p.prog >= PATH.total*TRACK.laps){ crossLine(); }
 }
@@ -1774,6 +2099,8 @@ function updateProgress(p){
 // ============================================================
 let DECKS=[];
 const DECK_PAD=70;           // how far past the road beneath the deck reaches
+const DECK_SPAN=1.5;         // ...and then half again, so it covers the road underneath
+                             // properly and a bit more rather than only just
 function segCross(i, j){
   const P=PATH, i2=(i+1)%P.n, j2=(j+1)%P.n;
   const ax=P.pts[i*2], ay=P.pts[i*2+1], bx=P.pts[i2*2], by=P.pts[i2*2+1];
@@ -1794,20 +2121,57 @@ function buildDecks(){
       const X=segCross(i,j);
       if(!X || Math.abs(arcDelta(X.sA, X.sB))<minApart) continue;
       const a=pathPoint(X.sA), b=pathPoint(X.sB);
+      // One crossing, one bridge. Where both branches run through the same
+      // point - which is exactly what a hand-drawn figure of eight does, since
+      // the two halves are joined there - several pairs of segments meet at
+      // once and each one would otherwise raise its own deck on top of the last.
+      if(DECKS.some(D=>Math.hypot(D.x-a.x, D.y-a.y) < P.w)) continue;
       // how far along each branch the other one's road reaches: a shallow
       // crossing needs a much longer deck than a square one
       let sin=Math.abs(Math.sin(b.heading-a.heading));
       if(sin<0.25) sin=0.25;                       // never let it run away
-      const reach=(P.w/2+DECK_PAD)/sin;
+      const reach=(P.w/2+DECK_PAD)/sin*DECK_SPAN;
       // the later branch goes over, so a lap always meets the tunnel first
-      DECKS.push({ over:X.sB, under:X.sA, reach:reach, x:a.x, y:a.y });
+      const D={ over:X.sB, under:X.sA, reach:reach, x:a.x, y:a.y };
+      D.line=deckLine(D);                          // the deck's own footprint
+      DECKS.push(D);
     }
   }
 }
-// is this arc position in the shade of a deck?
-function underDeck(s){
-  if(s==null) return false;
-  for(const D of DECKS) if(Math.abs(arcDelta(s, D.under)) < D.reach) return true;
+// The deck's centreline, as a list of points, so a car can be asked whether it
+// is standing in the footprint of one without having to be on the course at all.
+function deckLine(D){
+  const out=[], s0=D.over-D.reach, s1=D.over+D.reach, n=24;
+  for(let k=0;k<=n;k++){ const q=pathPoint(s0+(s1-s0)*k/n); out.push(q.x,q.y); }
+  return out;
+}
+// Is this point inside the shadow of the deck: within half the deck's width of
+// its centreline, anywhere along it?
+function inDeckFoot(D, x, y){
+  if(!D.line) return false;
+  const half=(PATH.w+DECK_PAD)/2, L=D.line;
+  for(let i=0;i<L.length-2;i+=2){
+    const ax=L[i], ay=L[i+1], bx=L[i+2], by=L[i+3];
+    const rx=bx-ax, ry=by-ay, l2=rx*rx+ry*ry;
+    let t=l2 ? ((x-ax)*rx+(y-ay)*ry)/l2 : 0;
+    t=Math.max(0,Math.min(1,t));
+    if(Math.hypot(x-(ax+rx*t), y-(ay+ry*t)) <= half) return true;
+  }
+  return false;
+}
+// Is this car in the tunnel? Where the road crosses itself the only thing up on
+// the deck is a car driving the branch that carries it, and it has to be ON that
+// branch to be up there. Anything else inside the deck's footprint is underneath
+// it - including a car that has left the road altogether and come in across the
+// grass, which otherwise appeared to drive over the top of its own bridge.
+function underDeck(s, x, y){
+  if(!DECKS.length) return false;
+  for(const D of DECKS){
+    const onDeck = s!=null && Math.abs(arcDelta(s, D.over)) < D.reach;
+    if(onDeck) continue;                       // it is up on the deck, not under it
+    if(x==null) { if(s!=null && Math.abs(arcDelta(s, D.under)) < D.reach) return true; continue; }
+    if(inDeckFoot(D, x, y)) return true;
+  }
   return false;
 }
 // the centreline of a branch between two arc positions, as a path to stroke
@@ -1866,6 +2230,7 @@ function parapet(D, side){
 
 function updatePlayer(dt, now){
   S.pulse=(S.pulse+dt)%1;
+  if(S.lapFlash>0) S.lapFlash=Math.max(0, S.lapFlash-dt);
   if(S.lightT<CFG.lightEnd) S.lightT+=dt;
 
   // one callout per light stage: roll camera, camera speed, action
@@ -2017,6 +2382,9 @@ function drawView(){
     ctx.setLineDash([]);
   }
   if(KERB_PATH){ ctx.strokeStyle='rgba(160,175,195,.35)'; ctx.lineWidth=7; ctx.stroke(KERB_PATH); }
+  drawRumble();
+  drawArrows();
+  drawZones();
   drawStickers('road');
   ctx.setTransform(1,0,0,1,0,0);
 
@@ -2037,6 +2405,7 @@ function drawView(){
     drawGhost(); drawPlayers();
   }
   drawLights();
+  drawLapFlash();
   if(S.phase!=='celebrate' && S.phase!=='finished') drawMinimap();   // hidden during the whole-logo reveal
   drawFireworks();
 }
@@ -2075,22 +2444,32 @@ function drawFinishLine(){
   ctx.setTransform(1,0,0,1,0,0);
 }
 
-// The start/finish line, drawn as a chequered strip right across the track.
-// It is the only line on a League course now: laps are counted off the course
-// itself, so there is nothing else to cross and nothing to miss.
+// The lines painted across the track. The first gate is the start/finish line,
+// in chequer; every gate after it is a marker line, the way a circuit paints the
+// end of a sector. Laps are counted off the course itself, so none of these is
+// a thing you can miss - they are there to tell you where you are round the lap.
 function drawGates(){
   if(!GATES.length) return;
   ctx.save(); worldTransform();
-  const gi=GATE_INFO[0];
-  ctx.save();
-  ctx.translate(gi.mid[0], gi.mid[1]);
-  ctx.rotate(gi.deg*Math.PI/180);          // +x now runs along the gate, +y forwards
-  const sq=50, rows=Math.max(2,Math.round(gi.len/sq));
-  for(let r=0;r<rows;r++) for(let j=0;j<2;j++){
-    ctx.fillStyle=(r+j)%2?'#f2f4f8':'#11151b';
-    ctx.fillRect(-gi.len/2+r*(gi.len/rows), -sq+j*sq, gi.len/rows, sq);
-  }
-  ctx.restore();
+  GATE_INFO.forEach((gi, k)=>{
+    ctx.save();
+    ctx.translate(gi.mid[0], gi.mid[1]);
+    ctx.rotate(gi.deg*Math.PI/180);        // +x now runs along the gate, +y forwards
+    if(k===0){
+      const sq=50, rows=Math.max(2,Math.round(gi.len/sq));
+      for(let r=0;r<rows;r++) for(let j=0;j<2;j++){
+        ctx.fillStyle=(r+j)%2?'#f2f4f8':'#11151b';
+        ctx.fillRect(-gi.len/2+r*(gi.len/rows), -sq+j*sq, gi.len/rows, sq);
+      }
+    } else {
+      // a broad painted line, in the dashes a sector line is marked with
+      const th=26, dash=Math.max(40, gi.len/9);
+      ctx.fillStyle='rgba(255,255,255,.5)';
+      for(let x=-gi.len/2; x<gi.len/2-1; x+=dash*2)
+        ctx.fillRect(x, -th/2, Math.min(dash, gi.len/2-x), th);
+    }
+    ctx.restore();
+  });
   ctx.restore();
 }
 
@@ -2113,6 +2492,43 @@ function drawStart(){
   }
 }
 
+// The red-and-white kerbing on the inside of every corner. Drawn in world
+// space, inside the same transform the road is, and under everything that
+// moves - it is part of the track, not something on it.
+function drawRumble(){
+  if(!RUMBLE.length) return;
+  for(const k of RUMBLE){
+    if(k.d < 1) continue;
+    ctx.save();
+    ctx.translate(k.x, k.y);
+    ctx.rotate(Math.atan2(k.dy, k.dx));
+    ctx.fillStyle = k.on ? 'rgba(206,47,42,.92)' : 'rgba(238,238,238,.92)';
+    ctx.fillRect(-k.w/2, -k.d/2, k.w, k.d);
+    ctx.restore();
+  }
+}
+
+// Painted ground: laid over the road rather than instead of it, so you can see
+// both that it is ice and where the road under it goes. Drawn in world space,
+// inside the same transform the road is drawn in.
+function drawZones(){
+  const zs=TRACK.zones;
+  if(!zs || !zs.length) return;
+  for(const z of zs){
+    const Q=PAL.zone[z.t];
+    if(!Q) continue;
+    ctx.beginPath();
+    if(z.r) ctx.arc(z.x, z.y, z.r, 0, Math.PI*2);
+    else if(z.p && z.p.length>2){
+      ctx.moveTo(z.p[0][0], z.p[0][1]);
+      for(let i=1;i<z.p.length;i++) ctx.lineTo(z.p[i][0], z.p[i][1]);
+      ctx.closePath();
+    } else continue;
+    ctx.fillStyle=Q.fill; ctx.fill();
+    ctx.strokeStyle=Q.edge; ctx.lineWidth=Math.max(1/cam.s,3); ctx.stroke();
+  }
+}
+
 function drawFurniture(){
   for(const o of TRACK.obstacles){
     ctx.save();
@@ -2132,6 +2548,21 @@ function drawFurniture(){
       ctx.beginPath();ctx.arc(0,0,r*0.6,0,Math.PI*2);
       ctx.strokeStyle=P.hoop;ctx.lineWidth=Math.max(1,r*0.13);ctx.stroke();
       ctx.beginPath();ctx.arc(0,0,r*0.22,0,Math.PI*2); ctx.fillStyle=P.top; ctx.fill();
+    } else if(o.t==='tyres'){
+      // a row of tyres along the wall: it has to read as something that throws
+      // you back rather than as another grey block that stops you
+      const w=o.hx*2*cam.s,h=o.hy*2*cam.s,P=PAL.tyres;
+      ctx.fillStyle=P.body; ctx.fillRect(-w/2,-h/2,w,h);
+      ctx.strokeStyle=P.edge; ctx.lineWidth=Math.max(1,Math.min(w,h)*0.1);
+      ctx.strokeRect(-w/2,-h/2,w,h);
+      const r=Math.min(h,w)*0.42, n=Math.max(1,Math.round(w/(r*2.05)));
+      for(let i=0;i<n;i++){
+        const cx=-w/2+w*(i+0.5)/n;
+        ctx.beginPath();ctx.arc(cx,0,r,0,Math.PI*2);
+        ctx.strokeStyle=P.hoop;ctx.lineWidth=Math.max(1,r*0.46);ctx.stroke();
+        if(i%2){ ctx.beginPath();ctx.arc(cx,0,r,0,Math.PI*2);
+          ctx.strokeStyle=P.paint;ctx.lineWidth=Math.max(1,r*0.16);ctx.stroke(); }
+      }
     } else {
       const w=o.hx*2*cam.s,h=o.hy*2*cam.s,P=PAL.barrier;
       ctx.fillStyle=P.body; ctx.fillRect(-w/2,-h/2,w,h);
@@ -2185,7 +2616,7 @@ function drawCoins(){
 // that are not; undefined draws the lot, which is what a course with no
 // crossover wants.
 function drawPlayers(under){
-  const me=S, want = q => under===undefined || underDeck(q.s)===under;
+  const me=S, want = q => under===undefined || underDeck(q.s, q.px, q.py)===under;
   for(const q of active()) if(q!==me && want(q)) drawClappy(q,false);
   if(want(me)) drawClappy(me,true);
 }
@@ -2304,6 +2735,30 @@ function blueClappy(im){
 }
 
 // Koen's own start light: one red, then two red, then green.
+// Which lap you are on, called out across the middle of the screen as it ticks
+// over. The HUD carries it all race, but a lap boundary on a continuous course
+// has nothing to mark it, so without this the only way to notice one had gone by
+// was to be watching the corner of the screen at the moment it changed.
+const LAP_FLASH=1.8;
+function drawLapFlash(){
+  if(!IS_LEAGUE || S.lapFlash<=0) return;
+  const t=1-S.lapFlash/LAP_FLASH;                  // 0 at the line, 1 when it is gone
+  const a=Math.min(1, S.lapFlash/0.4) * Math.min(1, (1-t)*3.2);
+  const last = S.lap>=TRACK.laps;
+  const head = last ? 'FINAL LAP' : 'LAP '+S.lap+' / '+TRACK.laps;
+  const size=Math.min(view.w*0.085, 64*DPR)*(1+0.12*(1-t));
+  ctx.save();
+  ctx.globalAlpha=a;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='900 '+size.toFixed(1)+'px system-ui, sans-serif';
+  const x=view.ox+view.w/2, y=view.oy+view.h*0.24;
+  ctx.lineWidth=Math.max(2, size*0.13); ctx.strokeStyle='rgba(8,10,14,.75)';
+  ctx.strokeText(head, x, y);
+  ctx.fillStyle=last ? '#ffd24a' : '#f2f4f8';
+  ctx.fillText(head, x, y);
+  ctx.restore();
+}
+
 function drawLights(){
   if(S.lightT>=CFG.lightEnd) return;
   const t=S.lightT;
@@ -2348,16 +2803,16 @@ function drawMinimap(){
   for(const o of TRACK.obstacles){
     ctx.beginPath();ctx.arc(mx(o.x),my(o.y),1.8*DPR,0,Math.PI*2);
     ctx.fillStyle = o.t==='cone' ? 'rgba(232,98,42,.88)'
-                  : o.t==='barrel' ? 'rgba(201,59,59,.88)' : 'rgba(140,133,128,.88)';
+                  : o.t==='barrel' ? 'rgba(201,59,59,.88)'
+                  : o.t==='tyres' ? 'rgba(60,65,73,.92)' : 'rgba(140,133,128,.88)';
     ctx.fill();
   }
   if(IS_LEAGUE){
     ctx.lineWidth=2.4*DPR; ctx.lineCap='butt';
-    if(GATES.length){
-      const g=GATES[0];
-      ctx.strokeStyle='rgba(242,244,248,.9)';
+    GATES.forEach((g,k)=>{
+      ctx.strokeStyle = k===0 ? 'rgba(242,244,248,.9)' : 'rgba(242,244,248,.45)';
       ctx.beginPath(); ctx.moveTo(mx(g[0][0]),my(g[0][1])); ctx.lineTo(mx(g[1][0]),my(g[1][1])); ctx.stroke();
-    }
+    });
   } else for(let i=0;i<TRACK.checkpoints.length;i++){
     if(S.hits[i]) continue;
     const c=TRACK.checkpoints[i];
@@ -2399,6 +2854,7 @@ function applyLevel(raw){
   BOARD_KEY = IS_DRAFT ? 'rexyBoard_draft' : (TRACK.boardKey || 'rexyBoard_'+TRACK.id);
   BOARD=loadBoard();
   prepareGeometry();
+  loadPackGhost();      // not awaited: a missing or slow ghost must never hold up the track
   for(const q of PS){
     q.px=TRACK.start[0]; q.py=TRACK.start[1];
     q.gx=q.px; q.gy=q.py;
@@ -2491,7 +2947,7 @@ async function arcadeBridge(){
       active: true,
       displayName: null,
       note: '',
-      async submit(totalSeconds, control, playerName) {
+      async submit(totalSeconds, control, playerName, ghost) {
         // The board ranks high-to-low, so a time trial submits base minus the
         // elapsed milliseconds. games.json turns it back into a time for display.
         const score = Math.max(0, SCORE_BASE - Math.round(totalSeconds * 1000));
@@ -2503,8 +2959,16 @@ async function arcadeBridge(){
         // this and games.json's board.control come from the level being
         // League, so they cannot drift apart.
         const board = IS_LEAGUE ? 'wheels' : null;
+        // The lap itself rides along in meta, which is how anybody looking at
+        // the board can press Challenge and race the run that set the time.
+        const meta = { total_ms: Math.round(totalSeconds * 1000), track: GAME_ID };
+        if (ghost) {
+          ghost.control = control;
+          if (playerName) ghost.name = playerName;
+          meta.ghost = ghost;
+        }
         const r = await Rexy.submitScore(GAME_ID, control, score, {
-          meta: { total_ms: Math.round(totalSeconds * 1000), track: GAME_ID },
+          meta: meta,
           playerName: playerName || null,
           board: board
         });
@@ -2515,6 +2979,16 @@ async function arcadeBridge(){
         return r;
       }
     };
+
+    // Somebody has pressed Challenge on a time on the board. The lap comes
+    // with the message, so there is nothing to fetch and nothing to wait for:
+    // it goes straight on the setup card as the thing being raced.
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin) return;
+      const d = e.data;
+      if (!d || d.type !== 'rexy:challenge') return;
+      takeChallenge(d.ghost, d.name);
+    });
 
     // The shell tells us who is signed in, and again whenever that changes.
     addEventListener('message', (e) => {
@@ -2527,6 +3001,11 @@ async function arcadeBridge(){
         : 'Sign in from the arcade header to post to the global board.';
       showArcadeNote();
     });
+
+    // Rob's first lap round here is the benchmark, and every lap after it that
+    // beats it takes over. Nobody should have to go and ask for that: a League
+    // course opens already set to race the quickest time on the board.
+    if (IS_LEAGUE) loadBoardGhost(Rexy);
 
     const u = await Rexy.getUser();
     if (!u) {

@@ -1,11 +1,23 @@
 """Add (or update) a Rexy Racer level exported from the level editor.
 
-    python tools/add_level.py path/to/my-level.json
+    python tools/add_level.py path/to/my-level.json [--category Sprints] [--test|--live]
 
 Writes games/racer/levels/<id>.json, art/<id>.png (the card thumbnail the editor
 embedded), and adds or updates the level's entry in games.json. Updating an
 existing id keeps its place in the grid and its leaderboard - scores are keyed
 by id, so never rename the id of a level that already has scores.
+
+--category puts the level under a heading inside its game's panel on the arcade
+page (Sprints, Marathons, Home...). Any name works; a new one makes a new
+heading. Left off, an existing level keeps the category it already has and a new
+one simply has none. Which PANEL it goes in is not a choice: a League course
+goes under the Rexy Racer League logo and everything else under Rexy Racer.
+
+--test hides the level from the arcade page: it only shows, and only opens, in
+test mode, which you turn on in a browser by visiting the arcade once with ?test
+(and off again with ?test=0). The leaderboard is the real one, so a time set on
+a hidden level counts. --live puts it out for everybody. Left off, an existing
+level keeps what it has and a new one goes out live.
 """
 import base64
 import io
@@ -78,7 +90,7 @@ def unpublish(lid):
             f.write('\n')
 
 
-def main(path):
+def main(path, category=None, status=None):
     with io.open(path, encoding='utf-8') as f:
         doc = json.load(f)
     if doc.get('format') != 'rexy-racer-level':
@@ -143,8 +155,31 @@ def main(path):
         if not entry['board']:
             entry.pop('board')
 
+    # Which folding panel on the arcade page this level lives in. A League
+    # course sits under the Rexy Racer League logo rather than with the time
+    # trials; everything else runs games/racer/, which the page works out for
+    # itself. Derived from the level for the same reason the board is: so a new
+    # course cannot land in the wrong panel by being forgotten about.
+    if doc.get('mode') == 'league':
+        entry['group'] = 'racer-league'
+    elif entry.get('group') == 'racer-league':
+        entry.pop('group')          # it used to be a League course and is not any more
+
+    # The category is a free label the arcade page groups by inside a panel -
+    # Sprints, Marathons and so on. It is the author's call, not something that
+    # can be read off the level, so an existing one is left exactly as it is.
+    if category:
+        entry['category'] = category
+
+    # Hidden or out: a level being tested is listed and playable only in the
+    # arcade's test mode. The board is the live one either way, which is the
+    # point - a benchmark lap has to be set somewhere.
+    if status:
+        entry['status'] = status
+
     # keep a readable key order in the manifest
-    order = ['id', 'title', 'description', 'credit', 'thumb', 'url', 'inputs', 'board', 'score', 'status']
+    order = ['id', 'title', 'description', 'credit', 'thumb', 'url', 'inputs',
+             'group', 'category', 'board', 'score', 'status']
     games[games.index(entry)] = {k: entry[k] for k in order if k in entry} | {k: v for k, v in entry.items() if k not in order}
 
     with io.open(gpath, 'w', encoding='utf-8', newline='\n') as f:
@@ -161,10 +196,26 @@ def main(path):
         print('  ' + thumb_rel)
     for s in saved:
         print('  ' + s)
-    print('  games.json -> ' + entry['url'])
+    print('  games.json -> ' + entry['url'] + '  [' + entry.get('group', 'racer')
+          + (' / ' + entry['category'] if entry.get('category') else '') + ']')
+    if entry.get('status') == 'test':
+        print('  hidden: open the arcade with ?test to see it (?test=0 turns that off)')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    cat = None
+    if '--category' in args:
+        i = args.index('--category')
+        if i + 1 >= len(args):
+            sys.exit('--category needs a name, e.g. --category Sprints')
+        cat = args[i + 1]
+        del args[i:i + 2]
+    status = None
+    for flag, val in (('--test', 'test'), ('--live', 'live')):
+        if flag in args:
+            status = val
+            args.remove(flag)
+    if len(args) != 1:
         sys.exit(__doc__)
-    main(sys.argv[1])
+    main(args[0], cat, status)

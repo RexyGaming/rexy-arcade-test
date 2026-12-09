@@ -1543,10 +1543,13 @@ function loadLevel(L) {
 // =====================================================================
 const peaGeo = new THREE.SphereGeometry(1, 14, 10);
 const _v = new THREE.Vector3();
-function shoot(pl) {
+function shoot(pl, want) {   // want: 'f' a frozen pea, 'n' an ordinary one (a frozen one if that's all that's left), or the next in the pod
   if (state !== 'play' || pl.cool > 0 || !pl.ammo.length) return;
+  let k = 0;
+  if (want === 'f') { k = pl.ammo.indexOf('f'); if (k < 0) { sfx.tink('n'); return; } }   // no frozen peas: just a click
+  else if (want === 'n') k = Math.max(0, pl.ammo.findIndex(x => x !== 'f'));
   pl.cool = 0.22;
-  const kind = pl.ammo.shift(), P = kind === 'f' ? FROZEN : PEA, cam = pl.cam;
+  const kind = pl.ammo.splice(k, 1)[0], P = kind === 'f' ? FROZEN : PEA, cam = pl.cam;
   if (infinitePeas) pl.ammo.push('n');   // ∞: the pod never runs down
   cam.position.copy(pl.eye); cam.rotation.set(pl.pitch, pl.yaw, 0); cam.updateMatrixWorld();
   const dir = cam.getWorldDirection(new THREE.Vector3());
@@ -2174,7 +2177,7 @@ function updateScope(pl) {
   h.range.textContent = range ? `RANGE ${range.toFixed(2)} m` : 'RANGE —';
   h.target.innerHTML = name ? `🎯 ${name}${sub ? ` <span class="sub">${sub}</span>` : ''}` : '';
   // bullet drop: fly a virtual pea along the current aim and mark where it is at each range
-  const P = pl.ammo[0] === 'f' ? FROZEN : PEA;
+  const P = nextKind(pl) === 'f' ? FROZEN : PEA;
   _pp.set(0, -0.04, -0.45); cam.localToWorld(_pp);
   _pv.copy(_dir).multiplyScalar(P.speed);
   const W = paneW(), H = innerHeight, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.42;
@@ -2288,9 +2291,9 @@ function renderPod(pl) {
   for (let i = 0; i < Math.min(10, a.length); i++) { const d = document.createElement('div'); d.className = 'pea' + (a[i] === 'f' ? ' f' : ''); h.peaRow.appendChild(d); }
   const fz = a.filter(x => x === 'f').length;
   h.ammoNum.innerHTML = (fz ? `<span class="fz">❄×${fz}</span>` : '') + (infinitePeas ? '×∞' : `×${a.length}`);
-  const next = a[0];
+  const next = nextKind(pl), frosty = pl.frostOwn ? a.includes('f') : next === 'f';
   pl.nextPea.visible = !!next; pl.nextPea.material = next === 'f' ? M.frozenPea : pl.peaMat;
-  for (const b of [pl.vmBarrel, pl.gun.barrel]) b.material = next === 'f' ? pl.frostMat : pl.barrelMat;   // frosty while a frozen pea is loaded
+  for (const b of [pl.vmBarrel, pl.gun.barrel]) b.material = frosty ? pl.frostMat : pl.barrelMat;   // frosty while a frozen pea is loaded (or, with its own button, held)
   h.cross.classList.toggle('frozen', next === 'f');
   updateHopper(pl);
 }
@@ -2418,7 +2421,11 @@ const rp = createPlayers(rideKit({
   actions: [
     { id: 'fire', label: 'Fire', verb: 'shoot', keys: ['KeyX', 'Comma'], pad: 'RT', shared: ['LT', 'RT'], mouse: 0, touch: 'FIRE' },
     { id: 'zoom', label: 'Zoom', verb: 'look down the sight', keys: ['KeyZ', 'KeyM'], pad: 'LT', shared: ['LB', 'RB'], mouse: 2, touch: 'AIM', latch: true },
+    // ❄️ Frozen pea: the same buttons as Fire to start with (frozen peas go in turn, as they always have). Give it a
+    // button of its own in Controls and Fire skips the frozen ones, so they're saved for when you want them.
+    { id: 'frost', label: 'Frozen pea', verb: 'fire a frozen pea', keys: ['KeyX', 'Comma'], pad: 'RT', shared: ['LT', 'RT'], mouse: 0, touch: '❄️' },
   ],
+  rexyButtons: [0, 2, 0],   // Rexy Wheels joystick: fire, zoom, frozen pea (same as fire until it's given its own)
   menuExtra: () => (LEVEL_LIST.length > 1
     ? `<div class="lvlpick">${LEVEL_LIST.map((l, i) => `<button class="lv ${l.id === level.id ? 'on' : 'ghost'}" data-m="L:${l.id}">${i + 1} · ${l.name}</button>`).join('')}</div>`
     : `<div class="sub">Level ${levelNo()} · ${level.name}</div>`)
@@ -2435,9 +2442,9 @@ const rp = createPlayers(rideKit({
   quit: false,                                      // as before: Resume or Controls (the desktop app adds its own Quit)
   onStart: n => { audio(); setMode(n === 2); resetPlayers(); updateHUD(); },
   onState: st => { if (state !== 'edit') state = st; },   // the template's menu / play / paused / controls / over
-  controlsExtra: () => `<div class="keys gfxrow"><b>Graphics:</b> ${['auto', '0', '1', '2', '3'].map(v => `<button class="seg sm ${gfxMode === v ? 'on' : ''}" data-a="gfx" data-v="${v}">${v === 'auto' ? 'Auto' + (gfxMode === 'auto' && gfxLvl ? ' (now ' + GFX[gfxLvl].name + ')' : '') : GFX[+v].name}</button>`).join('')}
+  controlsExtra: () => frostRow() + `<div class="keys gfxrow"><b>Graphics:</b> ${['auto', '0', '1', '2', '3'].map(v => `<button class="seg sm ${gfxMode === v ? 'on' : ''}" data-a="gfx" data-v="${v}">${v === 'auto' ? 'Auto' + (gfxMode === 'auto' && gfxLvl ? ' (now ' + GFX[gfxLvl].name + ')' : '') : GFX[+v].name}</button>`).join('')}
       <br><small>Auto lowers the detail by itself if the game runs slowly.</small></div>`,
-  onControls: (a, b) => { if (a === 'gfx') setGfx(b.dataset.v); },
+  onControls: (a, b) => { if (a === 'gfx') setGfx(b.dataset.v); else if (a === 'frost') setFrost(+b.dataset.i, b.dataset.v === 'own'); },
 }));
 document.addEventListener('change', e => {   // the ∞ Infinite peas tick box on the title card
   if (e.target.id !== 'infPeas') return;
@@ -2629,12 +2636,41 @@ function look(pl, dx, dy) {
   pl.yaw -= dx; pl.pitch -= dy;
   pl.pitch = Math.max(-0.75, Math.min(0.95, pl.pitch));
 }
+// ---------- ❄️ the frozen-pea button ----------
+// It starts on the same buttons as Fire, which keeps the old way: peas (frozen or not) fire in the order they're in
+// the pod. Once a player gives it a button of its own (in Controls, or the one-tap row there), Fire only fires
+// ordinary peas and saves the frozen ones for the frozen-pea button. On a touchscreen it's always its own ❄️ button.
+const FROST_OWN = { pad: 'X', rexy: 1, mouse: 1, keys: ['KeyC', 'Period'] };   // the suggested buttons: pad X (Rexy joystick button 1), middle click, C / .
+function frostOwn(i) {
+  const c = rp.cfg.p[i], d = rp.device(i);
+  if (d === 'touch') return true;
+  if (d === 'gamepad') return c.pads.frost !== c.pads.fire;
+  if (d === 'mouse') return c.mouse.frost !== c.mouse.fire || c.keys.frost !== c.keys.fire;
+  return c.keys.frost !== c.keys.fire;
+}
+function setFrost(i, own) {
+  const c = rp.cfg.p[i];
+  if (own) { c.pads.frost = c.rexy ? FROST_OWN.rexy : FROST_OWN.pad; c.mouse.frost = FROST_OWN.mouse; c.keys.frost = FROST_OWN.keys[i]; }
+  else { c.pads.frost = c.pads.fire; c.mouse.frost = c.mouse.fire; c.keys.frost = c.keys.fire; }
+}
+function frostRow() {
+  const row = i => { const own = frostOwn(i), d = rp.device(i);
+    if (d === 'touch') return `<span>P${i + 1}: its own <b>❄️</b> button</span>`;
+    return `<span>P${i + 1}: <button class="seg sm ${own ? '' : 'on'}" data-a="frost" data-i="${i}" data-v="same">Same as Fire</button><button class="seg sm ${own ? 'on' : ''}" data-a="frost" data-i="${i}" data-v="own">Own button</button></span>`; };
+  return `<div class="keys gfxrow"><b>❄️ Frozen peas:</b> ${row(0)}${rp.twoP ? ' &nbsp; ' + row(1) : ''}
+    <br><small>Same as Fire: frozen peas fire in turn. Own button (pad X, middle click, C): Fire saves them for the frozen-pea button. You can change the button below.</small></div>`;
+}
+// what the Fire button will shoot next
+const nextKind = pl => (pl.frostOwn ? pl.ammo.find(x => x !== 'f') || pl.ammo[0] : pl.ammo[0]);
 function applyInput(inputs) {
   for (const inp of inputs) {
     const pl = players[inp.i]; if (!pl) continue;
     const zk = pl.cam.fov / 70;   // zoomed in: aim slower
     look(pl, inp.aim.x * zk, inp.aim.y * zk);
-    if (inp.pressed.fire) shoot(pl);
+    const own = frostOwn(inp.i);
+    if (own !== pl.frostOwn) { pl.frostOwn = own; renderPod(pl); }
+    if (own) { if (inp.pressed.frost) shoot(pl, 'f'); else if (inp.pressed.fire) shoot(pl, 'n'); }
+    else if (inp.pressed.fire || inp.pressed.frost) shoot(pl);   // same button: frozen peas go in turn
     pl.ads = pl.forceAds || !!inp.held.zoom;
   }
 }

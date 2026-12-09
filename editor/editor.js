@@ -27,9 +27,13 @@ const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').repl
 const PAL = {
   cone:    { base: '#28231d', body: '#a95c3c', band: '#bdb7b1', tip: '#8d482a' },
   barrel:  { rim: '#3a2a1e', body: '#553522', hoop: '#b5713a', top: '#704931' },
-  barrier: { body: '#716c66', edge: '#302d2b', light: '#8c8580' }
+  barrier: { body: '#716c66', edge: '#302d2b', light: '#8c8580' },
+  tyres:   { body: '#23252a', edge: '#0d0e11', hoop: '#3c4149', paint: '#d8dde4' },
+  // painted ground, drawn as a wash so the road under it still reads
+  zone:    { ice: { fill: 'rgba(120,200,255,.26)', edge: '#8fd4ff', name: 'Slippery' } }
 };
-const OBS = { cone: { h: 30 }, barrel: { h: 38 }, barrier: { hx: 100, hy: 26 } };
+const OBS = { cone: { h: 30 }, barrel: { h: 38 }, barrier: { hx: 100, hy: 26 },
+              tyres: { hx: 110, hy: 30 } };
 
 // ---------- project ----------
 function blankProject() {
@@ -282,6 +286,7 @@ const TOOLS = [
   { id: 'cone', key: 'K', name: 'Cone', help: 'Click to place a cone. Clappy clipping it is a penalty; driving through it is out.' },
   { id: 'barrel', key: 'B', name: 'Barrel', help: 'Click to place a barrel — a bigger round obstacle.' },
   { id: 'barrier', key: 'R', name: 'Barrier', help: 'Click to place a barrier. It lands across the road; <b>Q</b>/<b>E</b> rotate, length in Selection.' },
+  { id: 'tyres', key: 'Y', name: 'Tyre wall', help: 'Click to place a wall of tyres. It lands along the road; <b>Q</b>/<b>E</b> rotate, length in Selection. In League a tyre wall <b>gives</b>: touch one and it knocks your speed down for a quarter of a second, then you wind back up. The cheapest thing on the course to hit, so it marks the edge of the road without ending anybody\'s lap. Good for the outside of a corner.' },
   { id: 'coin', key: 'O', name: 'Coin', help: 'Click to place a coin. The check gives each coin 0–3 stars for the skill it takes: tight gaps and detours off the racing line score, freebies on the line don\'t. Watch the Clappy probe to find tight spots.' },
   { sep: true },
   { id: 'checkpoint', key: 'P', name: 'Check&shy;point', help: 'Trial levels: Clappy must pass through every checkpoint circle before the finish counts. Use them to stop short cuts.' },
@@ -634,7 +639,7 @@ function placeTool(type) {
   return (wx, wy) => {
     const hh = hit(wx, wy);
     if (hh && ((type === 'coin' && hh.t === 'coin') || (type === 'checkpoint' && hh.t === 'cp') ||
-               ((type === 'cone' || type === 'barrel' || type === 'barrier') && hh.t === 'obs'))) {
+               ((type === 'cone' || type === 'barrel' || type === 'barrier' || type === 'tyres') && hh.t === 'obs'))) {
       select(hh); startMove(hh, wx, wy); return;
     }
     if (hh && hh.t === 'rot') { begin(); UI.drag = { kind: 'rot' }; return; }
@@ -644,7 +649,10 @@ function placeTool(type) {
     else if (type === 'checkpoint') { P.checkpoints.push([r1(wx), r1(wy)]); s = { t: 'cp', i: P.checkpoints.length - 1 }; }
     else {
       const o = Object.assign({ t: type, x: r1(wx), y: r1(wy) }, clone(OBS[type]));
+      // a barrier lands ACROSS the road to block it; a tyre wall lands ALONG it,
+      // because a tyre wall lines the outside of a corner rather than shutting it
       if (type === 'barrier') { const at = WORLD.roadAt(wx, wy); o.a = at ? normDeg(at.deg + 90) : 0; }
+      if (type === 'tyres') { const at = WORLD.roadAt(wx, wy); o.a = at ? normDeg(at.deg) : 0; }
       P.obstacles.push(o); s = { t: 'obs', i: P.obstacles.length - 1 };
     }
     rebuild();
@@ -720,6 +728,7 @@ const DOWN = {
     renderSel(); renderTool();
   },
   cone: placeTool('cone'), barrel: placeTool('barrel'), barrier: placeTool('barrier'),
+  tyres: placeTool('tyres'),
   coin: placeTool('coin'), checkpoint: placeTool('checkpoint'),
   gate(wx, wy) {
     const hh = hit(wx, wy);
@@ -1135,6 +1144,20 @@ function drawObstacles() {
       ring(r, Q.rim); ring(r * 0.88, Q.body);
       ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2); ctx.strokeStyle = Q.hoop; ctx.lineWidth = r * 0.13; ctx.stroke();
       ring(r * 0.22, Q.top);
+    } else if (o.t === 'tyres') {
+      // a row of tyres laid along the wall, so it reads as a tyre wall at a
+      // glance rather than as a dark barrier
+      const Q = PAL.tyres, w = o.hx * 2, hh = o.hy * 2;
+      ctx.fillStyle = Q.body; ctx.fillRect(-w / 2, -hh / 2, w, hh);
+      ctx.strokeStyle = Q.edge; ctx.lineWidth = Math.min(w, hh) * 0.1; ctx.strokeRect(-w / 2, -hh / 2, w, hh);
+      const rad = Math.min(hh, w) * 0.42, n = Math.max(1, Math.round(w / (rad * 2.05)));
+      for (let i = 0; i < n; i++) {
+        const cx = -w / 2 + w * (i + 0.5) / n;
+        ctx.beginPath(); ctx.arc(cx, 0, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = Q.hoop; ctx.lineWidth = rad * 0.46; ctx.stroke();
+        if (i % 2) { ctx.beginPath(); ctx.arc(cx, 0, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = Q.paint; ctx.lineWidth = rad * 0.16; ctx.stroke(); }
+      }
     } else {
       const Q = PAL.barrier, w = o.hx * 2, hh = o.hy * 2;
       ctx.fillStyle = Q.body; ctx.fillRect(-w / 2, -hh / 2, w, hh);
