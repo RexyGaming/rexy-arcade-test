@@ -37,7 +37,8 @@
         99,
         55
       ],
-      "quip": "Going straight is boring; sideways is a lifestyle."
+      "quip": "Going straight is boring; sideways is a lifestyle.",
+      "menu": "drifter-menu.png"
     },
     {
       "id": "monster",
@@ -48,7 +49,8 @@
         48,
         98
       ],
-      "quip": "Roads? Where we're going, we just crush right through them."
+      "quip": "Roads? Where we're going, we just crush right through them.",
+      "menu": "monster-menu.png"
     },
     {
       "id": "buggy",
@@ -59,7 +61,8 @@
         86,
         70
       ],
-      "quip": "If the suspension isn't bouncing off the bump stops, you're not trying."
+      "quip": "If the suspension isn't bouncing off the bump stops, you're not trying.",
+      "menu": "buggy-menu.png"
     },
     {
       "id": "hover",
@@ -70,7 +73,8 @@
         82,
         45
       ],
-      "quip": "Friction is a myth invented by people who still need tires."
+      "quip": "Friction is a myth invented by people who still need tires.",
+      "locked": true
     },
     {
       "id": "steam",
@@ -81,7 +85,8 @@
         58,
         94
       ],
-      "quip": "Mind the boiler pressure—and whatever you do, don't stand behind the exhaust."
+      "quip": "Mind the boiler pressure—and whatever you do, don't stand behind the exhaust.",
+      "locked": true
     },
     {
       "id": "cop",
@@ -92,7 +97,8 @@
         80,
         78
       ],
-      "quip": "Pull over! No, actually, stay on the track so I can catch you."
+      "quip": "Pull over! No, actually, stay on the track so I can catch you.",
+      "locked": true
     },
     {
       "id": "toxic",
@@ -103,7 +109,8 @@
         75,
         74
       ],
-      "quip": "Don't breathe in the slipstream unless you want a third headlight."
+      "quip": "Don't breathe in the slipstream unless you want a third headlight.",
+      "locked": true
     },
     {
       "id": "kart",
@@ -114,7 +121,8 @@
         94,
         40
       ],
-      "quip": "Small frame, big ego, and a flag that says I'm already winning."
+      "quip": "Small frame, big ego, and a flag that says I'm already winning.",
+      "locked": true
     },
     {
       "id": "rat-rod",
@@ -125,7 +133,8 @@
         60,
         86
       ],
-      "quip": "It's not rust—it's character held together by pure spite and headers."
+      "quip": "It's not rust—it's character held together by pure spite and headers.",
+      "locked": true
     },
     {
       "id": "volt",
@@ -136,7 +145,8 @@
         88,
         50
       ],
-      "quip": "Zero to redline before you even blink."
+      "quip": "Zero to redline before you even blink.",
+      "locked": true
     },
     {
       "id": "dozer",
@@ -147,8 +157,10 @@
         42,
         100
       ],
-      "quip": "I don't brake for corners—I reshape them."
+      "quip": "I don't brake for corners—I reshape them.",
+      "locked": true
     }
   ],
-  "animNote": "anim.file is one row of square frames. anim.k is how much bigger than the car's own circle each frame is drawn, so the flames can hang off the back without pushing the car about: the badge is 2/k of the frame across. anim.fps is how fast it loops. The sheet is rotated whole, so whatever is in it faces the way you are driving."
+  "animNote": "anim.file is one row of square frames. anim.k is how much bigger than the car's own circle each frame is drawn, so the flames can hang off the back without pushing the car about: the badge is 2/k of the frame across. anim.fps is how fast it loops. The sheet is rotated whole, so whatever is in it faces the way you are driving.",
+  "lockNote": "\"locked\": true hides a car completely - the picker shows a padlock in its place and counts how many are still to come, so nobody can see what is in there until you take the flag off. Delete the line (or set it false) to put a car in the game."
 }
