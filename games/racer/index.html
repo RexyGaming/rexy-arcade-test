@@ -82,6 +82,7 @@
   .rxp-card table.bd tr.pending td{color:#bc2270; background:rgba(188,34,112,.08)}
   .rxp-card .blank{display:inline-block; min-width:96px; border-bottom:1px dashed #9aa8b8; opacity:.7}
   .rxp-card .mdl{font-size:9.5px; letter-spacing:.1em; text-transform:uppercase; font-weight:700}
+  .rxp-card .boardnote{margin-top:6px; text-align:center; font-size:11px; color:#5d6b7a; opacity:.85}
   .rxp-card .res{display:flex; gap:12px; justify-content:center; margin-bottom:6px}
   .rxp-card .res .col{flex:1; min-width:0; background:rgba(255,255,255,.55); border-radius:14px; padding:12px 10px}
   .rxp-card .res .who{font-size:13px; font-weight:700; color:#fff; border-radius:8px; padding:1px 9px; display:inline-block; margin-bottom:5px}
@@ -105,14 +106,14 @@
     letter-spacing:.1em; text-transform:uppercase; color:#5d6b7a; cursor:pointer; margin-bottom:10px}
   .hidden{display:none !important}
   .carpick{margin:12px 0 4px}
-  .carpick .cargrid{display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin:8px 0 10px}
+  .carpick .cargrid{display:grid; grid-template-columns:repeat(4,1fr); gap:13px 9px; margin:8px 0 14px}
   .carpick .car{padding:0; border:2px solid transparent; border-radius:50%; background:none;
-    cursor:pointer; line-height:0; opacity:.8; transition:opacity .12s, transform .12s}
+    cursor:pointer; line-height:0; opacity:1; transition:opacity .12s, transform .12s}
   .carpick .car img{width:100%; display:block; border-radius:50%; image-rendering:pixelated}
   .carpick .car.iso{border-radius:12px}
   .carpick .car.iso img{border-radius:10px}
   .carpick .car.iso.on{box-shadow:0 0 0 3px rgba(79,143,203,.28)}
-  .carpick .car:hover{opacity:.9; transform:scale(1.06)}
+  .carpick .car:hover{transform:scale(1.06)}
   .carpick .car.on{opacity:1; border-color:#4f8fcb; box-shadow:0 0 0 3px rgba(79,143,203,.28); transform:scale(1.06)}
   /* A car nobody has unlocked yet is greyed out behind a padlock: enough of it
      shows through to be a clue, not enough to be the car. */
@@ -154,18 +155,26 @@
   .whorow .who.p1.on{border-color:#d7342c; background:rgba(215,52,44,.10)}
   .whorow .who.p2.on{border-color:#4f8fcb; background:rgba(79,143,203,.10)}
   .carpick .car{position:relative}
-  .carpick .car .pnum{position:absolute; left:50%; bottom:-3px; transform:translateX(-50%);
-                       font-style:normal; font-weight:800; font-size:10px; letter-spacing:.4px;
-                       padding:1px 6px; border-radius:99px; color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3);
+  /* The tile sets line-height:0 so the car art has no gap under it. The name
+     tag is text and needs a line of its own, or it collapses to a sliver. */
+  .carpick .car .pnum{position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
+                       font-style:normal; font-weight:800; font-size:10.5px; letter-spacing:.4px;
+                       line-height:15px; padding:0 7px; border-radius:99px; color:#fff;
+                       box-shadow:0 1px 3px rgba(0,0,0,.35);
                        max-width:92%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .carpick .car .pnum.p1{background:#d7342c}
   .carpick .car .pnum.p2{background:#4f8fcb}
-  .carpick .car.taken{opacity:.42; cursor:not-allowed}
-  .carpick .car.taken:hover{transform:none; opacity:.42}
+  /* The other player is holding this one. Its own name tag says so, so it only
+     needs stepping back a little, not putting behind frosted glass. */
+  .carpick .car.taken{opacity:.72; cursor:not-allowed}
+  .carpick .car.taken:hover{transform:none; opacity:.72}
   .ghostpick{margin:10px 0 4px}
   .ghostpick .pickhead{font-size:12px; letter-spacing:.6px; text-transform:uppercase;
                         color:#5d6b7a; text-align:center; margin-bottom:6px}
   .ghostpick .ghostrow{display:flex; flex-direction:column; gap:6px}
+.ghostpick .ghostwipe{margin-top:7px; display:flex; justify-content:center}
+.ghostpick .ghostwipe .seg{font-size:11.5px; opacity:.72}
+.ghostpick .ghostwipe .seg:hover{opacity:1}
   .ghostpick .seg{display:flex; justify-content:space-between; align-items:baseline; gap:10px; width:100%}
   .ghostpick .seg small{opacity:.65; font-size:11.5px; font-weight:600}
   .unposted{margin:10px 0 2px; padding:8px 10px; border-radius:8px; text-align:center;
@@ -298,6 +307,342 @@ function sfxBump(k){
   clack(t, 420, 0.07, 0.12+0.16*k);
   clack(t+0.02, 190, 0.1, 0.1+0.14*k);
 }
+// ---------- the engine ----------
+// Clappy claps. A car does not: it makes a noise all the time it is running,
+// and what that noise is doing tells you as much as the HUD does. This is a
+// real engine recording, looped, with the speed on its playback rate - the
+// same thing a car does, which is why a synthesised one sounded like a
+// hairdryer. One voice per player, panned apart in a two-player race.
+//
+// Two numbers drive it, both measured in applyMove:
+//   revs - how hard the hand is driving, against the gold pace for the course
+//   slip - how much of that the road is NOT taking: grass, ice, a barrier.
+//          Wheels turning faster than the car is going, so the note goes up.
+const SFX_DIR='../../sounds/';
+// The arcade's own clicks, shared with the shell so the whole machine sounds
+// like one thing. League only for now: classic Rexy Racer is Clappy's and
+// nothing of his changes without being asked.
+// Brought in from loadSfx, not from here: which mode this is depends on the
+// level, and the level has not loaded yet while this file is being read.
+let UI=null;
+const uiSnd = k => { if(UI) UI.play(k); };
+// What a thing does decides its sound: a car you are moving onto is a select,
+// a car behind a padlock is locked, Go is the one that starts the race.
+document.addEventListener('pointerdown', e=>{
+  if(!IS_LEAGUE) return;
+  const t=e.target.closest && e.target.closest('#card .car, #card [data-m], #overlay [data-m]');
+  if(!t) return;
+  const m=t.dataset.m;
+  uiSnd(t.classList.contains('locked') ? 'locked'
+      : t.classList.contains('car')    ? 'select'
+      : (m==='go'||m==='r'||m==='restart') ? 'confirm'
+      : 'click');
+}, true);
+const BUF={};                       // decoded one-shots, by name
+let ENGBUF=null;                    // the engine, cut and crossfaded into a loop
+let ENG=null;
+// Cut the flattest stretch out of the recording and crossfade its own tail
+// over its head, so the loop has no seam in it to tick once a second.
+function loopify(c, a, from, to, fade){
+  const sr=a.sampleRate, n=Math.round((to-from)*sr), f=Math.min(Math.round(fade*sr), n>>2);
+  const out=c.createBuffer(a.numberOfChannels, n-f, sr);
+  for(let ch=0; ch<a.numberOfChannels; ch++){
+    const src=a.getChannelData(ch), dst=out.getChannelData(ch), s0=Math.round(from*sr);
+    for(let i=0;i<n-f;i++) dst[i]=src[s0+i];
+    for(let i=0;i<f;i++){ const k=i/f; dst[i]=dst[i]*k + src[s0+n-f+i]*(1-k); }
+  }
+  return out;
+}
+async function loadSfx(){
+  import('../../lib/rexy-ui-sound.js')
+    .then(m=>{ m.setBase(SFX_DIR); m.warm(); UI=m; }).catch(()=>{});
+  const c=ac(); if(!c) return;
+  const get = async u => c.decodeAudioData(await (await fetch(SFX_DIR+u)).arrayBuffer());
+  const one = (k,u) => get(u).then(b=>{ BUF[k]=b; }).catch(()=>{});
+  const jobs=[
+    get('engine.mp3').then(b=>{ ENGBUF=loopify(c, b, 2.35, 3.25, 0.08); }).catch(()=>{}),
+    one('crash1','crash-1.mp3'), one('crash2','crash-2.mp3'),
+    one('crash3','crash-3.mp3'), one('crash4','crash-4.mp3'),
+  ];
+  await Promise.all(jobs);
+}
+// The four crashes are from four different libraries and are nowhere near each
+// other in level, so each is brought to roughly the same weight - otherwise
+// picking one at random is picking how loud the next shunt will be.
+const CRASH=[['crash1',0.55],['crash2',1.00],['crash3',1.00],['crash4',0.70]];
+let lastCrash=-1;
+function sfxCrash(k){
+  const c=ac(); if(!c||!soundOn) return;
+  let n=Math.floor(Math.random()*CRASH.length);
+  if(n===lastCrash) n=(n+1)%CRASH.length;      // never the same one twice running
+  lastCrash=n;
+  const b=BUF[CRASH[n][0]]; if(!b) return;
+  const src=c.createBufferSource(); src.buffer=b;
+  const g=c.createGain(); g.gain.value=CRASH[n][1]*(0.35+0.45*k);
+  src.connect(g); g.connect(c.destination);
+  src.start(c.currentTime);
+}
+function engineVoice(c, pan){
+  if(!ENGBUF) return null;
+  const src=c.createBufferSource();
+  src.buffer=ENGBUF; src.loop=true;
+  const out=c.createGain(); out.gain.value=0;
+  src.connect(out);
+  let tail=out;
+  if(c.createStereoPanner){ const pn=c.createStereoPanner(); pn.pan.value=pan; out.connect(pn); tail=pn; }
+  tail.connect(c.destination);
+  src.start(c.currentTime);
+  return {src,out,gear:0,rev:0,sel:0,since:9,duck:0,dbg:{road:0,gear:1,slip:0,rate:1}};
+}
+// Flat out, in course units a second: three laps at the gold time. Every level
+// is scaled to its own course this way, so a long course does not sound like a
+// car stuck in second and a short one does not sound permanently over-revved.
+function engineRef(){
+  if(PATH && TRACK && TRACK.gold>0) return PATH.total*(TRACK.laps||1)/TRACK.gold;
+  return 1400;
+}
+function engineStart(n){
+  engineStop();
+  if(!IS_LEAGUE || !soundOn || !ENGBUF) return;
+  const c=ac(); if(!c) return;
+  const two=n>1;
+  ENG={ fast:engineRef(), v:[] };
+  for(let i=0;i<n;i++) ENG.v[i]=engineVoice(c, two ? (i?0.45:-0.45) : 0);
+}
+function engineStop(){
+  if(!ENG) return;
+  const c=AC;
+  for(const v of ENG.v){
+    if(!v) continue;
+    try{
+      if(c){ v.out.gain.cancelScheduledValues(c.currentTime);
+             v.out.gain.setTargetAtTime(0, c.currentTime, 0.03); }
+      v.src.stop(c ? c.currentTime+0.2 : 0);
+    }catch(e){}
+  }
+  ENG=null;
+}
+// Quiet while the pause card is up, without tearing the engine down: the race
+// is still there and so is the car.
+function engineIdle(){
+  const c=AC; if(!ENG||!c) return;
+  for(const v of ENG.v) if(v) v.out.gain.setTargetAtTime(0, c.currentTime, 0.04);
+}
+// ---------- the gearbox ----------
+// Six gears. The note climbs through a gear and drops back as the next one
+// comes in, which is the sound of a car getting on with it.
+//
+// The gearing is not invented: it is measured off Rob's own laps. Seven
+// recorded runs of the Butterfly, 5,896 samples of how fast he actually goes,
+// and the gears come out spaced at a constant ratio of about 1.4 across that
+// range - which is what a real box does, and why most of a lap is spent in
+// fourth and fifth with the low gears flashing past on the way out of a
+// corner. First gear's bottom is held in road widths a second rather than
+// course units, so a course drawn at a different scale gets the same gearing
+// without being told.
+const GEAR_BOT1=1.14, GEAR_RATIO=1.40, GEARS=6;
+// The note IS the revs, and the revs are the road speed divided by the gear -
+// which is all a gearbox is. GEAR_K is where the note sits at the bottom of
+// whichever gear it is in, so every gear sweeps the same way: up by the gap
+// between gears, about half an octave, and back down when the next one comes
+// in. Doing it by ratio rather than as a sweep from a floor to a ceiling is
+// what makes an upshift sound like an upshift instead of the engine stalling.
+const ENG_IDLE=0.60, GEAR_K=0.80, GEAR_MIN=0.62, GEAR_MAX=1.70, ENG_SLIP=0.40;
+// And then the gear is chosen off the revs too, not off the speed: change up
+// at the redline, change down when it bogs. That is both what a driver does
+// and, as it happens, the thing that stops the box flapping - after a change
+// up the note lands at REDLINE/1.4, which is well clear of DROP, and after a
+// change down at DROP*1.4, well clear of REDLINE. It cannot chatter between
+// two gears without the car genuinely changing speed. Choosing off the speed
+// instead needed two different smoothings and still flapped between fifth and
+// sixth twenty times a lap, because that is exactly where his speed sits.
+const GEAR_REDLINE=1.26, GEAR_DROP=0.62, GEAR_HOLD=0.28;
+// The revs get a light smoothing. A hand on a wheel does not push smoothly -
+// it shoves, repositions, shoves again - so the bare frame-to-frame speed
+// swings from nothing to everything and back inside a single gear, and an
+// engine driven straight off it warbles. A fifth of a second is enough to
+// make it a note and still short enough to answer the hand.
+const REV_TAU=0.20, SEL_TAU=0.60;
+function engineFrame(p, dt){
+  const v=ENG && ENG.v[p.i]; if(!v) return;
+  const c=AC; if(!c||dt<=0) return;
+  const t=c.currentTime, ease=0.055;
+  if(!soundOn){ v.out.gain.setTargetAtTime(0, t, 0.05); p.want=0; p.got=0; return; }
+  const want=p.want||0, got=p.got||0;
+  // The road speed is what the gearbox listens to: the hand can ask for all it
+  // likes, the gear follows the car.
+  const road=got/dt;
+  v.rev += (road - v.rev) * (1-Math.exp(-dt/REV_TAU));
+  v.sel += (road - v.sel) * (1-Math.exp(-dt/SEL_TAU));
+  v.since += dt;
+  // what this gear's bottom is worth on the road, and so what the revs are
+  const bot = g => GEAR_BOT1 * (PATH?PATH.w:375) * Math.pow(GEAR_RATIO, g);
+  const revsAt = g => GEAR_K * v.rev / bot(g);
+  if(v.since>=GEAR_HOLD){
+    const sel = g => GEAR_K * v.sel / bot(g);           // the box's own, heavier view
+    if(v.gear<GEARS-1 && sel(v.gear)>GEAR_REDLINE){
+      v.gear++; v.since=0; v.duck=0.085;                // up, on the limiter
+    } else if(v.gear>0 && sel(v.gear)<GEAR_DROP){
+      v.gear--; v.since=0; v.duck=0.05;                 // down, it was bogging
+    }
+  }
+  // Squashed onto 0..1 with a soft knee rather than clipped: gold pace sits
+  // around two thirds of the way up with room above it, so a quick lap still
+  // has somewhere to go and a wheel held hard over does not just sit on the
+  // stop making one flat note.
+  const asked=(want/dt)/ENG.fast;        // how hard the hand is pushing
+  const open=Math.max(0, 1-Math.exp(-asked));
+  // wheels turning faster than the car is going: grass, ice, a barrier
+  const slip=want>2 ? Math.max(0, Math.min(1, (want-got)/want)) : 0;
+  // On the grass it is the same engine, higher: nothing is taking the drive,
+  // so the revs run away with it. Slip is deliberately kept out of the gear
+  // choice above - wheelspin flares the revs, it does not change gear.
+  let rate = revsAt(v.gear) * (1 + slip*ENG_SLIP);
+  rate = Math.max(GEAR_MIN, Math.min(GEAR_MAX, rate));
+  if(v.rev < 60 && slip<0.05) rate = ENG_IDLE;            // sitting still
+  v.duck=Math.max(0, v.duck-dt);
+  const d=v.dbg; d.road=road; d.gear=v.gear+1; d.slip=slip; d.rate=rate;
+  v.src.playbackRate.setTargetAtTime(rate, t, ease);
+  v.out.gain.setTargetAtTime((0.085 + open*0.145) * (v.duck>0 ? 0.35 : 1),
+                             t, v.duck>0 ? 0.012 : ease);
+  p.want=0; p.got=0;
+}
+// The rest of Clappy's voice. The clips in snd.json are his: the film-slate
+// callouts on the lights, the fanfare over the line, the one at the end. They
+// are right for a time trial on his set and wrong for a motor race, so League
+// gets its own, synthesised the same way as the engine - the clips stay exactly
+// as they are for classic Rexy Racer.
+function tone(at, f0, f1, len, gain, type){
+  const c=ac(); if(!c) return;
+  const o=c.createOscillator(), g=c.createGain();
+  o.type=type||'square';
+  o.frequency.setValueAtTime(f0, at);
+  if(f1 && f1!==f0) o.frequency.exponentialRampToValueAtTime(f1, at+len);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at+0.012);
+  g.gain.setValueAtTime(gain, at+len*0.72);
+  g.gain.exponentialRampToValueAtTime(0.0001, at+len);
+  o.connect(g); g.connect(c.destination);
+  o.start(at); o.stop(at+len+0.03);
+}
+// The lights: two on the way down, then away. Lower, lower, up and gone.
+function sfxLights(stage){
+  if(!soundOn) return; const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  if(stage<2){ tone(t, 660, 660, 0.20, 0.16); return; }
+  tone(t,      1050, 1050, 0.34, 0.18);
+  tone(t+0.02,  525,  525, 0.34, 0.10, 'sawtooth');
+}
+// Over the line, one lap gone: a quick blip, not a two-and-a-half-second
+// fanfare every time round.
+function sfxLap(last){
+  if(!soundOn) return; const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  tone(t,      880, 880, 0.10, 0.13);
+  tone(t+0.10, last?1320:1175, last?1320:1175, last?0.22:0.12, 0.13);
+}
+// The flag. Three notes up for a gold, two for a medal, one flat one for none.
+function sfxResult(kind){
+  if(!soundOn) return; const c=ac(); if(!c) return;
+  const t=c.currentTime, v=0.15;
+  if(kind==='gold'){
+    tone(t,      784, 784, 0.14, v); tone(t+0.14, 988, 988, 0.14, v);
+    tone(t+0.28,1175,1175, 0.16, v); tone(t+0.44,1568,1568, 0.52, v);
+    tone(t+0.44, 784, 784, 0.52, v*0.6, 'sawtooth');
+  } else if(kind){
+    tone(t,      659, 659, 0.15, v); tone(t+0.15, 988, 988, 0.40, v);
+    tone(t+0.15, 494, 494, 0.40, v*0.6, 'sawtooth');
+  } else {
+    tone(t,      392, 392, 0.18, v*0.8); tone(t+0.18, 330, 330, 0.38, v*0.8);
+  }
+}
+// A hit you feel through the seat. Rubber is dull and low and takes its time;
+// anything that does not give is shorter, higher and has a crack in it.
+function sfxThump(k, rubber){
+  if(!soundOn) return;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime, o=c.createOscillator(), g=c.createGain();
+  o.type='sine';
+  const f0=rubber?96:150, f1=rubber?40:54, len=rubber?0.30:0.19;
+  o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(f1, t+len*0.6);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.02,0.40*k), t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+len);
+  o.connect(g); g.connect(c.destination);
+  o.start(t); o.stop(t+len+0.05);
+  clack(t, rubber?240:640, rubber?0.055:0.042, (rubber?0.06:0.15)*k);
+  if(rubber) clack(t+0.045, 150, 0.09, 0.05*k);          // the wall giving, and coming back
+}
+// ---------- full screen and the pause key ----------
+// Escape is the browser's own way out of full screen as well as the game's way
+// to pause. Ordinarily the first wins and no page may stop it: by the time our
+// handler runs the window is already back. Keyboard lock is the exception, and
+// it exists for this - while we are full screen the key comes to the page
+// instead, and leaving full screen becomes press-and-hold Escape, which the
+// browser announces itself. Chrome and Edge have it; Firefox and Safari do
+// not, and there Escape drops out as it always did. So the old way back in
+// stays exactly where it was: asking for full screen again off the click that
+// takes the pause card down. Nothing here depends on the lock working.
+//
+// Pausing with Start on a pad or the wheels never leaves full screen either
+// way, because no browser treats that as a way out.
+//
+// In the arcade it is the shell's frame that goes full screen, not this page,
+// so the ask goes up to the shell; on its own, this page asks for itself.
+let PLAY_FULL=false, ARC_FULL=false;
+// In the arcade the full-screen element belongs to the shell's document, not
+// to this one, so this page cannot see it: the shell says so instead.
+const isFull = () => IN_ARCADE ? ARC_FULL
+                               : !!(document.fullscreenElement || document.webkitFullscreenElement);
+function askFullscreen(){
+  if(IN_ARCADE){
+    try{ window.parent.postMessage({ type:'rexy:fullscreen', id:GAME_ID }, location.origin); }catch(e){}
+    return;
+  }
+  if(isFull()) return;
+  const el=document.documentElement, f=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!f) return;
+  try{ const pr=f.call(el); if(pr&&pr.catch) pr.catch(()=>{}); }catch(e){}
+}
+// The click that takes the pause card down is the one gesture we get, so the
+// ask has to ride on it - which means catching it on the way down, before the
+// kit acts on it.
+document.addEventListener('pointerdown', e=>{
+  if(!PLAY_FULL || isFull()) return;
+  const t=e.target, b=t && t.closest && t.closest('#card [data-m]');
+  if(!b) return;
+  const m=b.dataset.m;
+  if(m==='r' || m==='restart') askFullscreen();
+}, true);
+// Hold Escape for as long as we are full screen, and let it go the moment we
+// are not - a page that keeps the lock after the window comes back would be
+// eating a key it has no business eating. In the arcade the shell owns the
+// full-screen element, so it holds the key and this does nothing.
+const kbd = () => (navigator.keyboard && navigator.keyboard.lock ? navigator.keyboard : null);
+function holdEscape(on){
+  const k=kbd();
+  if(!k || IN_ARCADE) return;
+  try{
+    if(on){ const p=k.lock(['Escape']); if(p&&p.catch) p.catch(()=>{}); }
+    else k.unlock();
+  }catch(e){}
+}
+document.addEventListener('fullscreenchange', ()=>{
+  const f=isFull();
+  if(f) PLAY_FULL=true;
+  holdEscape(f);
+});
+// The shell says so as soon as it changes, and this has nothing to do with the
+// leaderboard, so it listens on its own rather than waiting for that to connect.
+addEventListener('message', e=>{
+  if(e.origin!==location.origin) return;
+  const d=e.data;
+  if(!d || d.type!=='rexy:fullscreen') return;
+  ARC_FULL=!!d.full;
+  if(ARC_FULL && typeof rp!=='undefined' && rp.state==='play') PLAY_FULL=true;
+});
+
 function sfxCoin(){
   if(!soundOn) return;
   const c=ac(); if(!c) return;
@@ -572,7 +917,7 @@ function mkState(i){ return {
   // are carrying so a slide can keep going, and how far the control grid has
   // turned away from square
   slip:0, kx:0, ky:0, frame:0,
-  lap:1, s:null, s0:0, prog:0, lapFlash:0,
+  lap:1, s:null, s0:0, prog:0, drift:0, lapFlash:0,
   // ghosts: this run's own recording, and where on the raced ghost's line this
   // player was last matched (so the gap search only ever looks nearby)
   rec:null, gi:0, gap:null,
@@ -634,6 +979,7 @@ function startRun(n){
   for(let i=n;i<2;i++) PS[i].phase='menu';
   S=PS[0];
   armGhost(n);
+  engineStart(n);
   showHud();
   // The board in the arcade should be the board this run is going on, from the
   // first corner rather than from the finish.
@@ -697,7 +1043,10 @@ const pName  = i => (pNames[i]||'').trim();
 const pShort = i => pName(i) || ('P'+(i+1));
 function setCar(i, id){
   if(!carFree(id)) return false;            // locked, or no such car
-  if(carIds[1-i]===id) return false;        // taken by the other player
+  // Two players have to drive different cars. One player is not two players:
+  // whatever is sitting in player two's slot from last time is nobody's, and
+  // refusing it here is what made a car on the grid simply not respond.
+  if(setupFor>1 && carIds[1-i]===id) return false;   // taken by the other player
   carIds[i]=id; store.set(i ? 'rexyCar2' : 'rexyCar', id);
   return true;
 }
@@ -732,6 +1081,25 @@ const carAnim = car => {
 };
 // Is there anything to draw for this car yet?
 const carDrawable = car => !!(car && (carAnim(car) || carImg(car.id)));
+
+// carFile only starts fetching a picture the first time something asks to
+// draw it, which is fine for a menu and wrong for a race: the first frames
+// would go by with nothing to put on the road, and Clappy would show up in a
+// car's place. So once the list is known, ask for the art a race can need -
+// every car anyone can actually drive, badge and animation strip both.
+//
+// Only in League, because nothing else puts a car on the road, and this is
+// most of a megabyte: a trial level has no business fetching it. The locked
+// cars are left out too - they are decoration behind a padlock, wanted when
+// the setup card draws and not before, which is the old behaviour and fine.
+function warmCarArt(){
+  if(!CARS || !IS_LEAGUE) return;
+  for(const c of carsOpen()){
+    carFile(c.id+'.png');
+    if(c.menu) carFile(c.menu);
+    if(c.anim && c.anim.file) carFile(c.anim.file);
+  }
+}
 
 // A car drawn as a token of diameter d, turned to the way it is travelling.
 // The art faces up the screen and the engine's heading 0 faces right, so it is
@@ -817,7 +1185,17 @@ function unpackGhost(g){
   const pts=[g.x0,g.y0]; let x=g.x0, y=g.y0;
   for(let i=0;i<g.d.length;i+=2){ x+=g.d[i]; y+=g.d[i+1]; pts.push(x,y); }
   if(pts.length<4) return null;
-  return { pts:pts, n:pts.length>>1, hz:g.hz||GHOST_HZ, time:+g.time||0,
+  // Which way it was pointing before it set off. A ghost standing on the grid
+  // has moved nowhere, so there is no direction to read out of it yet - and
+  // taken as zero it sat broadside across the start line, the same way the
+  // car used to. The direction it is about to go in is the honest answer, so
+  // find the first place it actually moves and face it that way. Once.
+  let h0=0;
+  for(let j=1;j<(pts.length>>1);j++){
+    const dx=pts[j*2]-pts[0], dy=pts[j*2+1]-pts[1];
+    if(dx*dx+dy*dy > 4){ h0=Math.atan2(dy,dx); break; }
+  }
+  return { pts:pts, n:pts.length>>1, hz:g.hz||GHOST_HZ, time:+g.time||0, h0:h0,
            car:g.car||'', name:g.name||'', control:g.control||'', laps:g.laps||1 };
 }
 
@@ -910,6 +1288,19 @@ function ghostOptions(){
                time:PACK_GHOST.time, tag:'course', control:PACK_GHOST.control });
   return out.sort((a,b)=>a.time-b.time);
 }
+// Every lap of yours kept in this browser for this course, on every control,
+// thrown away. The board is not touched: that is the server's, and it is a
+// different thing entirely.
+function forgetMyLaps(){
+  const keys=(CONTROLS||[]).map(x=>x[0]).concat(Object.keys(CTL_NAME));
+  let n=0;
+  for(const c of new Set(keys)){
+    try{ if(localStorage.getItem(ghostKey(c))!=null){ localStorage.removeItem(ghostKey(c)); n++; } }catch(e){}
+  }
+  toast(n ? 'Forgotten \u2014 your next lap here is your first.' : 'Nothing of yours was kept here.');
+  return n;
+}
+
 // The one a race will actually be run against. Left alone it is the quickest
 // lap anybody has put down here, which is what a League race is for.
 function pickedGhost(){
@@ -951,12 +1342,45 @@ function takeChallenge(packed, who, quiet){
 // here nobody is driving: the camera is yours, the lap plays itself, and you
 // move the frame around the course the way you would steer.
 let SPEC=null, GHOST_WAS=null;
+// The lap that was beaten, when there is one. Watching a line off the story
+// is watching a race, and a race takes two: the run that took the board and
+// the run it took it from, side by side on the same clock.
+let GHOST2=null;
 const specKeys={ in:false, out:false };
+// Watching has two minds about it. Mostly you want to see the lap the way the
+// driver saw it - their zoom, their car in the middle, no choices to make -
+// and now and then you want to get above it and look around. So: watch by
+// default, explore on E, and V to sit with the other car when there is one.
+const SPEC_WATCH='watch', SPEC_EXPLORE='explore';
+function specGhosts(){ return [GHOST, GHOST2].filter(Boolean); }
+function specCamGhost(){ const g=specGhosts(); return g[SPEC&&SPEC.cam ? 1 : 0] || g[0] || null; }
+function specCamName(){
+  if(!SPEC) return '';
+  return (SPEC.cam ? SPEC.who2 : SPEC.who) || (SPEC.cam ? 'the lap it beat' : 'that lap');
+}
+function specToggleMode(){
+  if(!SPEC) return;
+  if(SPEC.mode===SPEC_WATCH){
+    SPEC.mode=SPEC_EXPLORE;
+    SPEC.cs=Math.max(specFit(), playScale(0)*0.55);   // up and out, to see the course
+    SPEC.free=false;
+  } else {
+    SPEC.mode=SPEC_WATCH;
+    SPEC.free=false;
+  }
+  SPEC.hint=5;
+}
+function specToggleView(){
+  if(!SPEC || specGhosts().length<2) return;
+  SPEC.cam=SPEC.cam?0:1;
+  SPEC.free=false;                      // whoever you switch to, start on them
+  SPEC.hint=4;
+}
 function specFit(){
   const b=MINI_B||B;
   return Math.min(cv.width/Math.max(1,b.x1-b.x0), cv.height/Math.max(1,b.y1-b.y0));
 }
-function startSpectate(packed, who){
+function startSpectate(packed, who, packed2, who2){
   const g=unpackGhost(packed);
   if(!g){ toast('That time has no lap recorded with it.'); return false; }
   if(packed.level && packed.level!==LEVEL_ID){
@@ -964,8 +1388,13 @@ function startSpectate(packed, who){
   }
   if(!SPEC) GHOST_WAS=GHOST;
   GHOST=g;
+  // The one it beat, if the shell sent it and it belongs to this course.
+  GHOST2=null;
+  if(packed2 && (!packed2.level || packed2.level===LEVEL_ID)) GHOST2=unpackGhost(packed2)||null;
   SPEC={ who:(who||g.name||'').slice(0,24), t:0, cx:g.pts[0], cy:g.pts[1],
-         cs:Math.max(specFit(), playScale(0)*0.55), hint:7, follow:true };
+         who2:GHOST2 ? (who2||GHOST2.name||'').slice(0,24) : '',
+         mode:SPEC_WATCH, cam:0, free:false,
+         cs:playScale(0), hint:7 };
   PS[0].phase='running'; PS[0].elapsed=0;
   rp.hideCard();
   rp.state='play';
@@ -975,7 +1404,7 @@ function startSpectate(packed, who){
 function endSpectate(){
   if(!SPEC) return;
   SPEC=null;
-  GHOST=GHOST_WAS; GHOST_WAS=null;
+  GHOST=GHOST_WAS; GHOST_WAS=null; GHOST2=null;
   specKeys.in=specKeys.out=false;
   PS[0].phase='menu';
   showHud();
@@ -997,25 +1426,39 @@ function specZoom(){
 function specFrame(dt, inp){
   const G=GHOST;
   SPEC.t+=dt;
-  if(G && SPEC.t > G.n/G.hz + 1.2) SPEC.t=0;   // round again, after a beat on the line
+  // Round again once BOTH have finished: the slower lap is half the point of
+  // watching, and cutting it off at the winner's time would hide the gap.
+  const runFor=Math.max(G?G.n/G.hz:0, GHOST2?GHOST2.n/GHOST2.hz:0);
+  if(SPEC.t > runFor + 1.6) SPEC.t=0;
   if(SPEC.hint>0) SPEC.hint-=dt;
-  // zoom first, so a pan at the new zoom moves the frame by what you can see
-  const z=specZoom();
-  if(z) SPEC.cs=Math.max(specFit()*0.9, Math.min(playScale(0)*1.8, SPEC.cs*Math.exp(z*1.4*dt)));
-  // and the frame moves on the same inputs the car would: whatever each player
-  // has set up for the race, either of them can take it. Until somebody does,
-  // the frame stays with the car - press Spectate and you are watching the lap,
-  // not hunting for it.
-  const k=playScale(0)/SPEC.cs;
-  let moved=0;
-  for(const e of inp){
-    if(!e.move.x && !e.move.y) continue;
-    moved=1; SPEC.cx+=e.move.x*k; SPEC.cy+=e.move.y*k;
-  }
-  if(moved) SPEC.follow=false;
-  else if(SPEC.follow){
-    const g=ghostAt(SPEC.t);
-    if(g){ SPEC.cx+=(g.x-SPEC.cx)*Math.min(1,dt*6); SPEC.cy+=(g.y-SPEC.cy)*Math.min(1,dt*6); }
+  specPadEdges();
+  const CG=specCamGhost();
+  if(SPEC.mode===SPEC_WATCH){
+    // Exactly what the driver had: the racing zoom, their car in the middle.
+    // The game's own camera does nothing cleverer than this - no lead, no lag
+    // - so copying it is the whole of "as they saw it". No panning, no zoom:
+    // it is a replay, and E is the way out of it.
+    SPEC.cs=playScale(0);
+    const g=CG && ghostAt(SPEC.t, CG);
+    if(g){ SPEC.cx=g.x; SPEC.cy=g.y; }
+  } else {
+    // zoom first, so a pan at the new zoom moves the frame by what you can see
+    const z=specZoom();
+    if(z) SPEC.cs=Math.max(specFit()*0.9, Math.min(playScale(0)*1.8, SPEC.cs*Math.exp(z*1.4*dt)));
+    // and the frame moves on the same inputs the car would: whatever each
+    // player has set up for the race, either of them can take it. Until
+    // somebody does, the frame stays with the car.
+    const k=playScale(0)/SPEC.cs;
+    let moved=0;
+    for(const e of inp){
+      if(!e.move.x && !e.move.y) continue;
+      moved=1; SPEC.cx+=e.move.x*k; SPEC.cy+=e.move.y*k;
+    }
+    if(moved) SPEC.free=true;
+    else if(!SPEC.free){
+      const g=CG && ghostAt(SPEC.t, CG);
+      if(g){ SPEC.cx+=(g.x-SPEC.cx)*Math.min(1,dt*6); SPEC.cy+=(g.y-SPEC.cy)*Math.min(1,dt*6); }
+    }
   }
   const b=B;
   SPEC.cx=Math.max(b.x0, Math.min(b.x1, SPEC.cx));
@@ -1032,45 +1475,64 @@ function drawSpec(){
   ctx.beginPath(); ctx.rect(0,0,cv.width,cv.height); ctx.clip();
   drawView();
   ctx.restore();
-  drawCross();
+  drawSpecHud();
 }
-// The crosshairs in the middle of the frame: where you are pointing, not where
-// anybody is driving.
-function drawCross(){
-  const x=cv.width/2, y=cv.height/2, r=15*DPR, g=5*DPR;
+// What is on screen while you watch. No crosshairs: the cars are the thing to
+// look at, and a reticle in the middle only ever marked where the camera was
+// pointing, which is not a question anybody had. Instead, who is driving - and
+// when there are two of them, which is which and how far apart they are.
+function drawSpecHud(){
+  const x=cv.width/2;
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
-  ctx.lineCap='round';
-  for(const [w,c] of [[4*DPR,'rgba(13,16,21,.55)'],[1.6*DPR,'rgba(255,255,255,.92)']]){
-    ctx.strokeStyle=c; ctx.lineWidth=w;
-    ctx.beginPath();
-    ctx.moveTo(x-r,y); ctx.lineTo(x-g,y); ctx.moveTo(x+g,y); ctx.lineTo(x+r,y);
-    ctx.moveTo(x,y-r); ctx.lineTo(x,y-g); ctx.moveTo(x,y+g); ctx.lineTo(x,y+r);
-    ctx.stroke();
-    ctx.beginPath(); ctx.arc(x,y,r*0.42,0,Math.PI*2); ctx.stroke();
-  }
-  // who you are watching, and how far through their lap they are
-  const G=GHOST, total=G?G.time:0;
-  const line=(SPEC.who?SPEC.who+' \u2014 ':'')+Math.min(SPEC.t,total).toFixed(2)+'s of '+total.toFixed(2)+'s';
-  ctx.font='700 '+Math.round(15*DPR)+'px system-ui, sans-serif';
   ctx.textAlign='center'; ctx.textBaseline='top';
-  const w=ctx.measureText(line).width+26*DPR, h=28*DPR, bx=x-w/2, by=10*DPR;
+  const rows=[];
+  const G=GHOST;
+  const on=specCamGhost();
+  if(G) rows.push({ ink:GHOST2?'#ffc740':'#a0d6ff', name:SPEC.who||'that lap', g:G });
+  if(GHOST2) rows.push({ ink:'#a0d6ff', name:SPEC.who2||'the lap it beat', g:GHOST2 });
+  // A dot against whichever one the camera is sitting with.
+  rows.forEach(r=>{ if(r.g===on) r.name='\u25cf '+r.name; });
+  // Each name with its own clock, which stops when that lap does, so the one
+  // still running is plainly the one still going.
+  const lines=rows.map(r=>r.name+' \u2014 '+Math.min(SPEC.t, r.g.time).toFixed(2)+'s'
+                        +(SPEC.t>=r.g.time ? '' : ' of '+r.g.time.toFixed(2)+'s'));
+  ctx.font='700 '+Math.round(15*DPR)+'px system-ui, sans-serif';
+  const w=Math.max(...lines.map(l=>ctx.measureText(l).width))+30*DPR;
+  const rowH=21*DPR, h=rows.length*rowH+14*DPR, bx=x-w/2, by=10*DPR;
   ctx.fillStyle='rgba(13,16,21,.62)';
-  ctx.beginPath(); ctx.roundRect(bx,by,w,h,h/2); ctx.fill();
-  ctx.fillStyle='#e8eef7'; ctx.fillText(line, x, by+6*DPR);
+  ctx.beginPath(); ctx.roundRect(bx,by,w,h,10*DPR); ctx.fill();
+  rows.forEach((r,i)=>{
+    ctx.fillStyle=r.ink;
+    ctx.fillText(lines[i], x, by+7*DPR+i*rowH);
+  });
+  let below=by+h+10*DPR;
+  if(GHOST2 && GHOST.time && GHOST2.time){
+    const gap=Math.abs(GHOST2.time-GHOST.time);
+    ctx.font='600 '+Math.round(12*DPR)+'px system-ui, sans-serif';
+    ctx.fillStyle='rgba(232,238,247,.7)';
+    ctx.fillText(gap.toFixed(2)+'s between them', x, below);
+    below+=20*DPR;
+  }
   if(SPEC.hint>0){
     ctx.globalAlpha=Math.min(1,SPEC.hint);
     ctx.font='600 '+Math.round(12*DPR)+'px system-ui, sans-serif';
     ctx.fillStyle='rgba(232,238,247,.85)';
-    ctx.fillText('Wheels move the frame \u00b7 triggers zoom \u00b7 Esc to stop watching',
-                 x, by+h+8*DPR);
+    const bits=[ SPEC.mode===SPEC_WATCH ? 'E \u00b7 explore the map' : 'E \u00b7 back to their view' ];
+    if(GHOST2) bits.push('V \u00b7 watch '+((SPEC.cam?SPEC.who:SPEC.who2)||'the other car'));
+    if(SPEC.mode===SPEC_EXPLORE) bits.push('wheels move the frame, triggers zoom');
+    bits.push('Esc \u00b7 stop watching');
+    ctx.fillText(bits.join('   '), x, below);
     ctx.globalAlpha=1;
+    below+=19*DPR;
   }
-  if(!SPEC.follow){
-    ctx.font='600 '+Math.round(11*DPR)+'px system-ui, sans-serif';
-    ctx.fillStyle='rgba(232,238,247,.55)';
-    ctx.fillText('free camera', x, by+h+8*DPR+(SPEC.hint>0?16*DPR:0));
-  }
+  // What you are looking at, once the hint has gone: either their own view, or
+  // the map - and in the map, whether the frame is still with the car.
+  ctx.font='600 '+Math.round(11*DPR)+'px system-ui, sans-serif';
+  ctx.fillStyle='rgba(232,238,247,.55)';
+  ctx.fillText(SPEC.mode===SPEC_WATCH
+    ? (specCamName() ? 'through '+specCamName()+'\u2019s eyes' : 'their view')
+    : (SPEC.free ? 'exploring \u00b7 free camera' : 'exploring'), x, below);
   ctx.restore();
 }
 // Escape stops watching rather than pausing a replay: the kit's own Escape puts
@@ -1084,15 +1546,36 @@ addEventListener('keydown', e=>{
   if(!SPEC) return;
   if(e.key==='+'||e.key==='='||e.key==='PageUp')   specKeys.in=true;
   if(e.key==='-'||e.key==='_'||e.key==='PageDown') specKeys.out=true;
+  const k=(e.key||'').toLowerCase();
+  if(k==='e'){ specToggleMode(); e.preventDefault(); }
+  if(k==='v'){ specToggleView(); e.preventDefault(); }
 });
 addEventListener('keyup', e=>{
   if(e.key==='+'||e.key==='='||e.key==='PageUp')   specKeys.in=false;
   if(e.key==='-'||e.key==='_'||e.key==='PageDown') specKeys.out=false;
 });
 addEventListener('wheel', e=>{
-  if(!SPEC) return;
+  if(!SPEC || SPEC.mode!==SPEC_EXPLORE) return;
   SPEC.cs=Math.max(specFit()*0.9, Math.min(playScale(0)*1.8, SPEC.cs*Math.exp(-e.deltaY*0.0012)));
 }, {passive:true});
+
+// Nobody watching on a pair of wheels has a keyboard in reach, so the same two
+// switches live on the pad: X explores, Y changes car. Read raw and on the
+// edge, because this game declares no buttons of its own - the wheels are
+// everything - and a held button must not flip it back and forth every frame.
+let specPadWas=0;
+function specPadEdges(){
+  let now=0;
+  for(const pad of [...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean)){
+    const b=i=>{ const x=pad.buttons[i]; return x && (x.pressed || x.value>0.5) ? 1 : 0; };
+    now |= b(2)<<0;            // X / square
+    now |= b(3)<<1;            // Y / triangle
+  }
+  const went=now & ~specPadWas;
+  specPadWas=now;
+  if(went & 1) specToggleMode();
+  if(went & 2) specToggleView();
+}
 
 // The quickest lap on the board, armed without anybody asking. Quiet about it:
 // it is the ordinary state of a League course, not an event.
@@ -1135,8 +1618,8 @@ function armGhost(n){
 
 // ---------- playback ----------
 // Where the ghost was t seconds into its own run.
-function ghostAt(t){
-  const G=GHOST; if(!G) return null;
+function ghostAt(t, which){
+  const G=which||GHOST; if(!G) return null;
   const f=Math.max(0, t*G.hz);
   const i=Math.min(G.n-2, Math.floor(f)), k=f>=G.n-1 ? 1 : f-i;
   // Heading over a few samples rather than one, so a ghost that is barely
@@ -1145,7 +1628,7 @@ function ghostAt(t){
   const hx=G.pts[j*2]-G.pts[h*2], hy=G.pts[j*2+1]-G.pts[h*2+1];
   return { x:G.pts[i*2]+(G.pts[i*2+2]-G.pts[i*2])*k,
            y:G.pts[i*2+1]+(G.pts[i*2+3]-G.pts[i*2+1])*k,
-           heading:(hx||hy)?Math.atan2(hy,hx):0,
+           heading:(hx||hy)?Math.atan2(hy,hx):(G.h0||0),
            moving:(hx*hx+hy*hy)>9, done:f>=G.n-1, i:Math.min(G.n-1,Math.floor(f)) };
 }
 // How far ahead of the ghost you are, in seconds: find where on its line you
@@ -1176,10 +1659,15 @@ function updateGap(p){
 
 // The ghost rides under the live Clappys: it is not solid, and it must never
 // hide the one you are steering.
-function drawGhost(under){
-  const G=GHOST, p=S;
+// Blue is the ghost you race. Watching a race that changed the board, the one
+// who took it is gold and the one who lost it stays blue, so which is which
+// needs no caption.
+const GHOST_INK={ blue:['126,196,255','160,214,255'], gold:['255,199,64','255,214,112'] };
+function drawGhost(under, which, ink){
+  const G=which||GHOST, p=S;
+  const C=GHOST_INK[ink||'blue'];
   if(!G || p.phase==='menu' || p.phase==='loading') return;
-  const g=ghostAt(p.elapsed);
+  const g=ghostAt(p.elapsed, G);
   if(!g) return;
   if(under!==undefined && underDeck(g.x, g.y, g.heading)!==under) return;
   const x=SX(g.x), y=SY(g.y), d=CFG.markerR*2*cam.s;
@@ -1194,22 +1682,22 @@ function drawGhost(under){
     ctx.moveTo(SX(G.pts[back*2]), SY(G.pts[back*2+1]));
     for(let k=back+1;k<=g.i;k++) ctx.lineTo(SX(G.pts[k*2]), SY(G.pts[k*2+1]));
     ctx.lineTo(x,y);
-    ctx.strokeStyle='rgba(126,196,255,'+Math.min(0.5,0.22*fade).toFixed(3)+')';
+    ctx.strokeStyle='rgba('+C[0]+','+Math.min(0.5,0.22*fade).toFixed(3)+')';
     ctx.lineWidth=Math.max(2, d*0.34); ctx.lineCap='round'; ctx.lineJoin='round';
     ctx.stroke();
   }
   ctx.globalAlpha=Math.min(1,0.6*fade);
   ctx.beginPath(); ctx.arc(x,y,d*0.70,0,Math.PI*2);
-  ctx.fillStyle='rgba(126,196,255,.18)'; ctx.fill();
+  ctx.fillStyle='rgba('+C[0]+',.18)'; ctx.fill();
   ctx.beginPath(); ctx.arc(x,y,d*0.58,0,Math.PI*2);
-  ctx.strokeStyle='rgba(160,214,255,.9)'; ctx.lineWidth=Math.max(1.5,d*0.05);
+  ctx.strokeStyle='rgba('+C[1]+',.9)'; ctx.lineWidth=Math.max(1.5,d*0.05);
   ctx.setLineDash([d*0.20, d*0.15]); ctx.stroke(); ctx.setLineDash([]);
   const gcar = G.car && carById(G.car);
   if(carDrawable(gcar)){
     ctx.globalAlpha=Math.min(1,0.70*fade);
     drawCarToken(gcar, x, y, d, g.heading);
     ctx.beginPath(); ctx.arc(x,y,d*0.5,0,Math.PI*2);
-    ctx.strokeStyle='rgba(160,214,255,.95)'; ctx.lineWidth=Math.max(1.5,d*0.05);
+    ctx.strokeStyle='rgba('+C[1]+',.95)'; ctx.lineWidth=Math.max(1.5,d*0.05);
     ctx.setLineDash([d*0.20, d*0.15]); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
     return;
@@ -1282,6 +1770,9 @@ function applyMove(p, sx, sy){
     mx = p.kx*p.slip + mx*(1-p.slip);
     my = p.ky*p.slip + my*(1-p.slip);
   }
+  // What the hand asked for this frame, and further down what the road
+  // actually took. The difference is wheelspin, and the engine listens to it.
+  p.want=(p.want||0)+Math.hypot(sx,sy)*(DPR/(p.cs||1));
   if(!mx && !my){ p.kx*=0.86; p.ky*=0.86; return; }
   let mag=Math.hypot(mx,my);
   if(mag > CFG.warpStep) return;
@@ -1289,6 +1780,7 @@ function applyMove(p, sx, sy){
   // Face the way we are travelling, and chomp by distance covered (Pac-Man
   // style) rather than on a clock, so the mouth stills when the hand stills.
   p.chompDist += mag;
+  p.got=(p.got||0)+mag;
   p.lastMoveAt = performance.now();
   if(mag > 0.8){
     let d2 = Math.atan2(my,mx) - p.heading;
@@ -1375,7 +1867,10 @@ function bumpPlayers(){
   put(a, arx-an*nx+u*nx, ary-an*ny+u*ny);
   put(b, brx-bn*nx+u*nx, bry-bn*ny+u*ny);
   const force=Math.abs(an-bn);
-  if(force > CFG.markerR*0.15) sfxBump(Math.min(1, force/(CFG.markerR*2)));
+  if(force > CFG.markerR*0.15){
+    const k=Math.min(1, force/(CFG.markerR*2));
+    if(IS_LEAGUE) sfxThump(0.5+k*0.5, false); else sfxBump(k);
+  }
 }
 
 // ---------- local leaderboard ----------
@@ -1409,18 +1904,55 @@ function tableHTML(rows,offset){
   });
   return h+'</table>';
 }
+// ---------- which board the card shows ----------
+// A trial level's board is the local one and always was: it is a list of runs
+// on this machine, one row each, and on a game nobody else is playing that is
+// exactly right.
+//
+// A League course has a real board with real people on it, and showing the
+// local list there is worse than useless - it is every run you have ever
+// named, so you appear on it four times, and it keeps times the global board
+// has long since lost. So League asks the board itself, and gets what
+// everybody else sees: one row per player.
+let NETBOARD=null;
+let netBoardAt=0;
+async function loadNetBoard(force){
+  if(!IS_LEAGUE) return;
+  const R=window.RexyLB;
+  if(!R) return;
+  if(!force && NETBOARD && Date.now()-netBoardAt < 20000) return;
+  try{
+    // 'wheels' is the board a League run is ranked against, which is the one
+    // the arcade opens beside it - ask for 'all' and a player who has driven
+    // on three controls comes back three times, which is the very thing this
+    // is here to stop.
+    const rows=await R.getLeaderboard(GAME_ID, 'wheels', 'all', CFG.boardMax);
+    const me=(window.RexyArcade && window.RexyArcade.displayName)||null;
+    NETBOARD=(rows||[]).map(r=>({ name:r.display_name, total:(SCORE_BASE-r.score)/1000,
+                                  me: !!(me && r.display_name===me) }));
+    netBoardAt=Date.now();
+    refreshBoard();
+  }catch(e){}     // a board that is not up must never stop a race
+}
 // The board lives inside the kit's card now, so these just hand back HTML.
 // Each finishing player gets a row that sits in place, blank until they type a
 // name, so they can see where the run has landed before they save it.
 let pendingEntry=[];
 function boardRows(){
-  const rows=BOARD.concat(pendingEntry);
+  const base = (IS_LEAGUE && NETBOARD) ? NETBOARD : BOARD;
+  const rows=base.concat(pendingEntry);
   rows.sort((a,b)=>a.total-b.total);
   return rows.slice(0,CFG.boardMax);
 }
 function boardHTML(){
   const rows=boardRows();
-  return rows.length ? '<div class="boardWrap">'+tableHTML(rows,0)+'</div>' : '';
+  if(!rows.length) return '';
+  // Say whose board this is whenever it is not the global one, so nobody
+  // reads their own machine's list as the thing other people can see.
+  const note = (IS_LEAGUE && !NETBOARD)
+    ? '<div class="boardnote">This machine only \u2014 the global board could not be reached.</div>'
+    : '';
+  return '<div class="boardWrap">'+tableHTML(rows,0)+note+'</div>';
 }
 function refreshBoard(){
   const el=document.querySelector('#card .boardHost');
@@ -1434,7 +1966,9 @@ function crossLine(){
   S.celT=0; S.fw=[]; S.fwNext=0;
   S.zoom0={x:cam.x, y:cam.y, s:cam.s};
   S.result=resultFor(S);
-  play(S.result.medal[2]==='gold' ? 'gold' : S.result.medal[2] ? 'medal' : 'nomedal', 0.8);
+  const med = S.result.medal[2];
+  if(IS_LEAGUE) sfxResult(med);
+  else play(med==='gold' ? 'gold' : med ? 'medal' : 'nomedal', 0.8);
   launchFirework();
 }
 // everything the result card shows about one run
@@ -1679,7 +2213,9 @@ function stepCar(i, dir){
   }
   if(open[k].id===carIds[i]) return;
   setupWho=i;
-  if(setCar(i, open[k].id)){ play('tick',0.35); redrawSetup(); }
+  // Moving onto a car on the wheels is the same move as clicking one, so it
+  // is the same sound.
+  if(setCar(i, open[k].id)){ uiSnd('select'); redrawSetup(); }
 }
 function carGrid(){
   return CARS.cars.map(c=>{
@@ -1724,8 +2260,16 @@ function ghostPick(){
     '<button class="seg sm'+(g.id===on.id?' on':'')+'" data-m="gh:'+g.id+'">'
     + '\ud83d\udc7b '+esc(g.name)+' \u2014 '+g.time.toFixed(2)+'s'
     + '<small>'+esc(GHOST_TAG[g.tag]||ctlName(g.control))+'</small></button>').join('');
+  // Your own laps live in this browser, not on the board, so clearing the
+  // board leaves them here. Offer to drop them - starting clean is a thing
+  // people genuinely want before putting a time up.
+  const mine=shelf.filter(g=>g.tag==='yours').length;
+  const wipe = mine
+    ? '<div class="ghostwipe"><button class="seg sm" data-m="forget">\u267b\ufe0f Forget my '
+      + (mine>1 ? mine+' recorded laps' : 'recorded lap') + ' here</button></div>'
+    : '';
   return '<div class="ghostpick"><div class="pickhead">Racing against</div>'
-       + '<div class="ghostrow">'+opts+'</div></div>';
+       + '<div class="ghostrow">'+opts+'</div>'+wipe+'</div>';
 }
 function setupCard(){
   const car=carFor(setupWho);
@@ -1779,6 +2323,12 @@ function leagueMenuCard(){
 function showSetup(nPlayers){
   setupFor=nPlayers;
   setupWho=0;
+  // In a one-player race the two slots are free to hold the same car, so the
+  // second player needs one of their own again before a two-player race.
+  if(nPlayers>1 && carIds[0]===carIds[1]){
+    const free=carsOpen().find(c=>c.id!==carIds[0]);
+    carIds[1]=free?free.id:''; store.set('rexyCar2', carIds[1]);
+  }
   rp.showCard(setupCard(), onSetup);
   wireSetup();
 }
@@ -1798,6 +2348,7 @@ function onSetup(m){
   if(m==='back'){ rp.menu(); return; }
   if(m==='go'){ rp.start(setupFor); return; }
   if(m && m.indexOf('who:')===0){ setupWho=+m.slice(4); redrawSetup(); return; }
+  if(m==='forget'){ forgetMyLaps(); setupGhost=''; redrawSetup(); return; }
   if(m && m.indexOf('gh:')===0){ setupGhost=m.slice(3); redrawSetup(); return; }
   if(m && m.indexOf('car:')===0){ setCar(setupWho, m.slice(4)); redrawSetup(); return; }
   redrawSetup();
@@ -2054,6 +2605,7 @@ async function postRun(q){
     // The control is the player's own call and they make it here, after the
     // ghost has already gone on a shelf. If they picked a different one, move it.
     if(ghostSavedAs && ghostSavedAs!==control) regradeGhost(ghostSavedAs, control);
+    loadNetBoard(true);            // their run has just changed it
   }catch(e){
     r.note=(e && e.message) ? e.message : String(e);
     r.err=true;
@@ -2082,7 +2634,7 @@ rp = createPlayers({
     if(m==='lg1'){ showSetup(1); return; }       // League picks a car first
     if(m==='lg2'){ showSetup(2); return; }
     if(m==='restart'){
-      if(SPEC){ SPEC.t=0; SPEC.follow=true; SPEC.hint=4; rp.resume(); return; }
+      if(SPEC){ SPEC.t=0; SPEC.free=false; SPEC.hint=4; rp.resume(); return; }
       rp.start(rp.count); return;
     }
     if(m==='snd'){ soundOn=!soundOn; store.set('rexySound',soundOn?'1':'0'); rp.menu(); return; }
@@ -2098,8 +2650,12 @@ rp = createPlayers({
   onStart:startRun,
   onState(st){
     document.body.classList.toggle('hide-cursor', st==='play');
+    if(st==='play' && isFull()) PLAY_FULL=true;
+    if(st==='menu'||st==='over') PLAY_FULL=false;
     if(st==='menu'||st==='over') endSpectate();
+    if(st==='menu'||st==='over') engineStop(); else if(st!=='play') engineIdle();
     if(st==='menu'){ for(const q of PS){ q.phase='menu'; q.result=null; } pendingEntry=[]; }
+    if(st==='menu') loadNetBoard();      // somebody else may have been quick while they were racing
     showHud();
   },
 });
@@ -2225,6 +2781,11 @@ function leagueHazards(dt, now){
   // o.deck null and is simply in the world, as it always was.
   const below=underDeck(S.px, S.py, S.heading);
   let soft=false, solid=false, leaning=false, glance=false, caught=false;
+  // How hard, and how square-on. A tyre wall rubbed along the side is a dull
+  // thump; the same wall met head-on at racing speed is a crash, and the
+  // course is lined with them, so the difference is most of what you hear.
+  let hitInto=0;
+  const hitSpeed=Math.min(1.4, (tvl/Math.max(dt,1e-4))/engineRef());
   for(const h of hits){
     if(h.o.deck!=null && (h.o.deck==='clear' || h.o.deck!==below)) continue;
     const kind=RacerCore.hitKind(h.o.t);
@@ -2242,6 +2803,7 @@ function leagueHazards(dt, now){
     const into = tvl>1e-6 ? -(tvx*nx + tvy*ny)/tvl : 1;
     if(kind==='tyres'){
       caught=true;            // they have hold of you now, and they keep it
+      hitInto=Math.max(hitInto, into);
     } else if(into >= LG.squareOn){
       solid=true;                          // square-on: it does not move, so you stop
     } else {
@@ -2252,14 +2814,22 @@ function leagueHazards(dt, now){
   // costing you everything it can
   if(solid && !S.onSolid){
     S.stopT=LG.stopTime; S.rampT=0; S.touches++;
-    if(now-lastTick>200){ lastTick=now; play('tick',0.6); }
+    // One per hit, never a stream of them: leaning on a barrel already costs
+    // everything it can, and hearing it crash over and over is the thing that
+    // makes a knock feel like a bug.
+    if(now-lastTick>260){ lastTick=now; sfxCrash(Math.min(1, 0.45+hitSpeed)); }
   }
   // A tyre wall costs you a fixed quarter-second knock on contact, and only on
   // a fresh one: run along the side of a wall and you pay for touching it, not
   // for every frame you were touching it.
   if(caught && !S.onTyres){
     S.tyreT=LG.tyreTime; S.tyreRampT=0; S.touches++;
-    if(now-lastTick>200){ lastTick=now; play('tick',0.75); }
+    const hard = hitInto>=0.5 && hitSpeed>0.5;
+    if(now-lastTick>(hard?260:120)){
+      lastTick=now;
+      if(hard) sfxCrash(Math.min(1, hitSpeed*0.8));   // straight into the wall
+      else     sfxThump(0.95, true);                  // rubbing along it
+    }
   }
   S.onTyres=caught;
   S.onSolid=leaning;
@@ -2334,10 +2904,12 @@ function leagueHazards(dt, now){
 // grass between two branches - simply stops earning progress until it is back.
 // ============================================================
 let PATH=null;
-// Segments either side of the last known position. It only has to cover the
-// furthest a car can travel in one frame; the jump guard below is what
-// actually keeps a car honest, so there is nothing to gain by widening it.
-const PATH_WIN=60;
+// How far either side of the last known position the projection looks, in
+// course units. It only has to cover the furthest a car can have travelled
+// since it was last placed - which is one frame while it is on the road, and
+// the whole of an excursion while it is not. The jump guard below is what
+// actually keeps a car honest.
+const PATH_WIN=1800;
 function buildPath(){
   PATH=null;
   const r = TRACK.roads && TRACK.roads[0];
@@ -2358,17 +2930,24 @@ function buildPath(){
     seg[i]=Math.hypot(pts[j*2]-pts[i*2], pts[j*2+1]-pts[i*2+1]);
     cum[i+1]=cum[i]+seg[i];
   }
-  PATH={pts, seg, cum, n, total:cum[n], w:r.w};
+  // How far the projection may ever reach. A quarter of the loop: far enough
+  // to follow any car that has slid off and rejoined, and nowhere near far
+  // enough to reach the other branch of a crossing, where two stretches of
+  // road meet on the ground but are half a lap apart round the loop. The jump
+  // guard below is the real check - a car is only ever credited with ground it
+  // has actually covered - and this is the backstop behind it.
+  PATH={pts, seg, cum, n, total:cum[n], w:r.w, safe:cum[n]*0.25};
 }
 // Nearest point on the loop to (px,py), as an arc length. `near` is the arc
 // length it was last found at; pass null to search the whole loop (only ever
 // done once, when a car is put on the grid).
-function pathAt(px, py, near){
+function pathAt(px, py, near, span){
   const P=PATH; if(!P) return null;
   let lo=0, hi=P.n-1;
   if(near!=null){
     const c=segIndexAt(near);
-    lo=c-PATH_WIN; hi=c+PATH_WIN;
+    const w=Math.min(P.n>>1, Math.ceil((span==null?PATH_WIN:span) * P.n / P.total) + 2);
+    lo=c-w; hi=c+w;
   }
   let bi=0, bt=0, bd=Infinity;
   for(let k=lo;k<=hi;k++){
@@ -2406,10 +2985,19 @@ function pathPoint(s){
 // Put a car on the loop. Called once when it is placed on the grid, from the
 // whole loop, because at that point there is no previous position to trust.
 function startProgress(p){
-  p.s=null; p.prog=0; p.lap=1;
+  p.s=null; p.prog=0; p.lap=1; p.drift=0;
   if(!PATH) return;
   const at=pathAt(p.px, p.py, null);
-  if(at){ p.s=at.s; p.s0=at.s; }
+  if(at){
+    p.s=at.s; p.s0=at.s;
+    // A car points the way it is travelling, and on the grid it is not
+    // travelling yet - so point it the way the course goes, which is the way
+    // it is about to. Left at zero it sat broadside across the start line
+    // until the first shove turned it. Only League has a PATH, so this is
+    // only cars; Clappy keeps the heading he always had.
+    const q=pathPoint(at.s);
+    if(q && isFinite(q.heading)) p.heading=q.heading;
+  }
 }
 // How far off the centreline a car may be and still be counted as on the
 // course. Half the road, the tolerance shoulder, and a car's own radius.
@@ -2420,31 +3008,54 @@ function progReach(){ return PATH.w*0.5 + (TRACK.edgePad||CFG.edgePad) + CFG.mar
 // crossover it is on, so a bridge can be painted over it.
 function trackPath(o){
   if(!PATH || o.s==null) return null;
-  const at=pathAt(o.px, o.py, o.s);
+  o.drift=(o.drift||0)+Math.hypot(o.px-o.ppx, o.py-o.ppy);
+  const span=progSpan(o.drift);
+  const at=pathAt(o.px, o.py, o.s, span);
   if(!at || at.d > progReach()) return null;    // off the course
   const d=arcDelta(o.s, at.s);
-  const moved=Math.hypot(o.px-o.ppx, o.py-o.ppy);
-  if(Math.abs(d) > moved*1.5 + 60) return null; // not somewhere it could have driven to
-  o.s=at.s;
+  if(Math.abs(d) > span) return null;           // not somewhere it could have driven to
+  o.s=at.s; o.drift=0;
   return d;
 }
+// How far a car may be credited with, given how far it has actually driven
+// since it was last found on the course. A car cannot gain more of the course
+// than it has covered: where a figure-eight doubles back on itself the two
+// branches are a touch apart on the ground and half a lap apart round the
+// loop, so without this a car cutting across the middle would be handed the
+// distance between them. Arc length can run a little ahead of the straight
+// line on a tight corner, hence the margin. The cap is far short of the gap
+// between two branches at a crossing, so cutting one is never on.
+const progSpan = drift => Math.min(PATH.safe, drift*1.5 + 60);
 function updateProgress(p){
   if(!PATH || p.s==null) return;
-  const at=pathAt(p.px, p.py, p.s);
-  if(!at || at.d > progReach()) return;      // off the course: earn nothing
-  // A car cannot gain more of the course than it has actually driven. Where a
-  // figure-eight doubles back on itself the two branches can be closer round
-  // the loop than a search window is wide, so without this a car cutting
-  // across the middle would land on the far branch and be handed the distance
-  // between them. Arc length can run a little ahead of the straight line on a
-  // tight corner, hence the margin - but nothing like a branch apart.
+  // Off the road a car earns nothing, but it is still going somewhere, and
+  // the search has to be able to find it when it comes back on. Without this
+  // the window stayed pinned to the last good fix: spin onto the grass, rejoin
+  // a few car lengths up the road, and the car was never seen again until the
+  // next time round - a whole lap of progress gone, which is why the board
+  // called the final lap and then asked for another two.
+  p.drift += Math.hypot(p.px-p.ppx, p.py-p.ppy);
+  const span=progSpan(p.drift);
+  const at=pathAt(p.px, p.py, p.s, span);
+  if(!at || at.d > progReach()){
+    // Lost: off the road, or further from the last fix than it can have
+    // driven. Once an excursion is longer than the search can ever reach,
+    // take a fresh fix off the whole course and credit nothing for it. A car
+    // that spins into the scenery should lose the ground it did not drive,
+    // not the rest of the race.
+    if(p.drift > PATH.safe){
+      const fix=pathAt(p.px, p.py, null);
+      if(fix && fix.d <= progReach()){ p.s=fix.s; p.drift=0; }
+    }
+    return;
+  }
   const d=arcDelta(p.s, at.s);
-  const moved=Math.hypot(p.px-p.ppx, p.py-p.ppy);
-  if(Math.abs(d) > moved*1.5 + 60) return;   // not somewhere it could have driven to
+  if(Math.abs(d) > span) return;             // not somewhere it could have driven to
   p.prog += d;
   p.s = at.s;
+  p.drift = 0;
   const want=Math.floor(p.prog/PATH.total)+1;
-  if(want>p.lap && want<=TRACK.laps){ p.lap=want; p.lapFlash=LAP_FLASH; play('medal',0.5); }
+  if(want>p.lap && want<=TRACK.laps){ p.lap=want; p.lapFlash=LAP_FLASH; sfxLap(want>=TRACK.laps); }
   else if(want<p.lap && want>=1) p.lap=want;  // they reversed back over the line
   if(p.prog >= PATH.total*TRACK.laps){ crossLine(); }
 }
@@ -2623,10 +3234,13 @@ function updatePlayer(dt, now){
     const stage = S.lightT<CFG.lightStep ? 0 : S.lightT<CFG.lightGo ? 1 : 2;
     if(stage!==S.lightStage){
       S.lightStage=stage;
-      play(['beep','beep','go'][stage], 0.95);
+      if(IS_LEAGUE) sfxLights(stage); else play(['beep','beep','go'][stage], 0.95);
     }
   }
   if(S.phase==='lights' && S.lightT>=CFG.lightGo) S.phase='running';
+  // The engine runs the whole time the car is on the course: burbling on the
+  // grid, on song down the straight, dropping back to idle past the flag.
+  if(IS_LEAGUE) engineFrame(S, dt);
 
   if(S.phase==='dying'){
     S.dieT+=dt;
@@ -2645,10 +3259,11 @@ function updatePlayer(dt, now){
       const rr=TRACK.coinR+CFG.markerR*RacerCore.RULES.coinGrabExtra;
       if(cdx*cdx+cdy*cdy < rr*rr){ S.coinsGot[i]=true; S.bonus+=TRACK.coinBonus; sfxCoin(); }
     }
-    // one synthesised "clap-pa" per chomp cycle, only while actually moving
+    // one synthesised "clap-pa" per chomp cycle, only while actually moving.
+    // A League car is a car: its engine is running the whole time instead.
     const cyc=Math.floor(S.chompDist/CFG.chompPeriod);
     if(cyc!==S.lastChompCycle){
-      if(S.lastChompCycle>=0 && S.moved) sfxClappy();
+      if(!IS_LEAGUE && S.lastChompCycle>=0 && S.moved) sfxClappy();
       S.lastChompCycle=cyc;
     }
 
@@ -2784,15 +3399,20 @@ function drawView(){
   // everything else goes on after it, so it passes over the top. With no
   // crossover on the course both passes collapse into the ordinary one.
   if(DECKS.length){
-    drawGhost(true); drawPlayers(true);
+    drawGhost(true, GHOST2, 'blue'); drawGhost(true, GHOST, SPEC&&GHOST2?'gold':'blue'); drawPlayers(true);
     drawDecks();
-    drawGhost(false); drawPlayers(false);
+    drawGhost(false, GHOST2, 'blue'); drawGhost(false, GHOST, SPEC&&GHOST2?'gold':'blue'); drawPlayers(false);
   } else {
-    drawGhost(); drawPlayers();
+    drawGhost(undefined, GHOST2, 'blue'); drawGhost(undefined, GHOST, SPEC&&GHOST2?'gold':'blue'); drawPlayers();
   }
   drawLights();
   drawLapFlash();
-  if(!SPEC && S.phase!=='celebrate' && S.phase!=='finished') drawMinimap();   // hidden during the whole-logo reveal
+  // Watching through their eyes, they had a map, so the map is part of it.
+  // Exploring, the whole course is already on the screen and a second little
+  // copy of it in the corner is just clutter.
+  const mapNow = SPEC ? SPEC.mode===SPEC_WATCH
+                      : (S.phase!=='celebrate' && S.phase!=='finished');   // hidden during the whole-logo reveal
+  if(mapNow) drawMinimap();
   drawFireworks();
 }
 
@@ -3061,6 +3681,10 @@ function drawClappy(p, mine){
     ctx.restore();
     return;
   }
+  // In League you are a car, so if the car is not ready yet you are the
+  // marker disc for a frame and nothing else. Falling through to Clappy here
+  // is how he used to flash up at the start of a race.
+  if(IS_LEAGUE){ ctx.restore(); return; }
   const im = p.i ? (IMG.chomp2||IMG.chomp) : IMG.chomp;
   const ready = im && (im.tagName==='CANVAS' || (im.complete && im.naturalWidth));
   if(ready){
@@ -3212,6 +3836,25 @@ function drawMinimap(){
   }
   ctx.beginPath();ctx.arc(mx(TRACK.finish[0]),my(TRACK.finish[1]),3.4*DPR,0,Math.PI*2);
   ctx.fillStyle='#f2f4f8';ctx.fill();
+  // The ghost belongs on here too. Chasing somebody you cannot see is the
+  // ordinary state of a lap - they are round the next bend, or they are not -
+  // and the map is where you find out which. Drawn under the cars and hollow,
+  // because it is a thing to look for, not a thing to look at.
+  // Watching, both laps go on it, in the colours they are drawn in on the
+  // course. Racing, it is the one ghost you are chasing.
+  const mapGhosts = SPEC
+    ? [[GHOST, GHOST2?'255,214,112':'160,214,255'], [GHOST2, '160,214,255']]
+    : (ghostOn ? [[GHOST, '160,214,255']] : []);
+  if(S.phase!=='menu' && S.phase!=='loading') for(const [MG, ink] of mapGhosts){
+    if(!MG) continue;
+    const g=ghostAt(SPEC?SPEC.t:S.elapsed, MG);
+    if(!g) continue;
+    const here = SPEC && MG===specCamGhost();
+    ctx.beginPath(); ctx.arc(mx(g.x),my(g.y),(here?3.8:3.2)*DPR,0,Math.PI*2);
+    ctx.fillStyle='rgba('+ink+',.30)'; ctx.fill();
+    ctx.strokeStyle='rgba('+ink+','+(g.done?'.55':'.95')+')';
+    ctx.lineWidth=(here?2.2:1.6)*DPR; ctx.stroke();
+  }
   for(const q of active()){
     if(q.phase==='menu'||q.phase==='loading') continue;
     const mine=q===S;
@@ -3279,7 +3922,10 @@ function loadAssets(){
 }
 
 // a handle for automated testing, the way the kit's demo and Pea Shooter have one
-window.RexyRacer={ get rp(){return rp;}, PS:PS, get track(){return TRACK;} };
+window.RexyRacer={ get rp(){return rp;}, PS:PS, get track(){return TRACK;},
+                   get eng(){return ENG;}, get full(){return [PLAY_FULL, isFull()];},
+                   get spec(){return SPEC;}, get ghosts(){return [GHOST, GHOST2];},
+                   get playScale(){return playScale(0);} };
 
 (async function boot(){
   requestAnimationFrame(frame);
@@ -3298,6 +3944,12 @@ window.RexyRacer={ get rp(){return rp;}, PS:PS, get track(){return TRACK;} };
     }
     applyLevel(got[2]);
     loadAssets();
+    // The engine and the crashes are League's, and they are files rather than
+    // base64 in snd.json: a quarter of a second of engine is worth more than
+    // every clip in there put together, and it has no business loading for a
+    // time trial that will never play it.
+    if(IS_LEAGUE) loadSfx();
+    warmCarArt();          // after applyLevel: it is IS_LEAGUE that decides
     for(const q of PS) q.phase='menu';
     rp.menu();
   }catch(e){
@@ -3330,6 +3982,7 @@ async function arcadeBridge(){
     const Rexy = await import('../../lib/rexy-leaderboard.js');
     await Rexy.init();
     CONTROLS = Rexy.CONTROLS;      // the result card builds a picker per player from this
+    window.RexyLB = Rexy;          // so the card can ask the board what it looks like
 
     window.RexyArcade = {
       active: true,
@@ -3375,7 +4028,7 @@ async function arcadeBridge(){
       if (e.origin !== location.origin) return;
       const d = e.data;
       if (!d) return;
-      if (d.type === 'rexy:spectate') { startSpectate(d.ghost, d.name); return; }
+      if (d.type === 'rexy:spectate') { startSpectate(d.ghost, d.name, d.ghost2, d.name2); return; }
       if (d.type !== 'rexy:challenge') return;
       takeChallenge(d.ghost, d.name);
     });
@@ -3386,6 +4039,7 @@ async function arcadeBridge(){
       const d = e.data;
       if (!d || d.type !== 'rexy:auth') return;
       window.RexyArcade.displayName = d.displayName || null;
+      loadNetBoard(true);          // "me" on the board depends on who they are
       window.RexyArcade.note = d.signedIn
         ? (d.displayName ? '' : 'Choose a display name in the arcade header first.')
         : 'Sign in from the arcade header to post to the global board.';
@@ -3395,7 +4049,7 @@ async function arcadeBridge(){
     // Rob's first lap round here is the benchmark, and every lap after it that
     // beats it takes over. Nobody should have to go and ask for that: a League
     // course opens already set to race the quickest time on the board.
-    if (IS_LEAGUE) loadBoardGhost(Rexy);
+    if (IS_LEAGUE) { loadBoardGhost(Rexy); loadNetBoard(true); }
 
     const u = await Rexy.getUser();
     if (!u) {

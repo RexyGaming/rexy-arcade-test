@@ -180,6 +180,12 @@
 }
 .screen iframe{width:100%; height:100%; border:0; display:block;}
 .screen:fullscreen, .screen:-webkit-full-screen{aspect-ratio:auto; width:100%; height:100%; border-radius:0;}
+/* iPhone: no real full screen, so the game fills the window (body.fillscreen, set by arcade.js) */
+#btnFillExit{display:none;}
+body.fillscreen{overflow:hidden;}
+body.fillscreen .screen{position:fixed; inset:0; z-index:1000; width:100vw; height:100vh; height:100dvh; aspect-ratio:auto; border:0; border-radius:0;}
+body.fillscreen #btnFillExit{display:block; position:absolute; z-index:2; top:calc(8px + env(safe-area-inset-top,0px)); left:calc(8px + env(safe-area-inset-left,0px));
+  width:36px; height:36px; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.5); color:#fff; font-size:16px; line-height:1;}
 
 .boardPanel{padding:16px 18px 18px; position:sticky; top:84px;}
 .boardPanel label:first-of-type{margin-top:0;}
@@ -354,6 +360,61 @@
     radial-gradient(circle, rgba(154,222,64,.17) 23%, transparent 24%) 0 0/44px 44px,
     radial-gradient(circle, rgba(154,222,64,.11) 19%, transparent 20%) 22px 22px/44px 44px;
 }
+/* Santa Slays: a snowy night over the rooftops */
+.skin-santa{
+  background:
+    radial-gradient(110% 95% at 50% -6%, rgba(200,16,46,.30), transparent 62%),
+    radial-gradient(80% 70% at 88% 100%, rgba(30,122,58,.28), transparent 60%),
+    linear-gradient(170deg,#141c3a,#0b1128 58%,#05070f);
+}
+.skin-santa .art{
+  background:
+    radial-gradient(circle, rgba(255,255,255,.16) 9%, transparent 10%) 0 0/36px 36px,
+    radial-gradient(circle, rgba(255,255,255,.10) 7%, transparent 8%) 18px 18px/36px 36px;
+}
 /* whatever else turns up */
 .skin-more{ background:linear-gradient(164deg,#242c3a,#141a24 62%,#0a0d12); }
 .skin-more .art{ background:repeating-linear-gradient(45deg, rgba(255,255,255,.04) 0 2px, transparent 2px 16px); }
+
+/* ---------- the story of a board ---------- */
+/* Who beat whom, in what order, and the lap that did it. */
+.story{margin-top:14px; border-top:1px solid rgba(255,255,255,.1); padding-top:10px}
+.story summary{cursor:pointer; font-weight:700; font-size:13px; letter-spacing:.3px;
+  color:var(--gold); list-style:none; padding:3px 0}
+.story summary::-webkit-details-marker{display:none}
+.story summary::before{content:'\25B8'; display:inline-block; width:14px;
+  transition:transform .15s; color:rgba(255,255,255,.5)}
+.story[open] summary::before{transform:rotate(90deg)}
+.storyBody{margin-top:8px; max-height:300px; overflow:auto}
+/* The board panel is a narrow column, so the line reads top to bottom: when it
+   happened, then what happened, with the button beside both. */
+.storyBody .ev{display:grid; grid-template-columns:1fr auto; gap:2px 10px;
+  align-items:center; padding:8px 2px; border-bottom:1px solid rgba(255,255,255,.055);
+  font-size:12.5px; line-height:1.4}
+.storyBody .when{grid-column:1; grid-row:1}
+.storyBody .what{grid-column:1; grid-row:2}
+.storyBody .watch{grid-column:2; grid-row:1 / span 2; justify-self:end}
+.storyBody .ev:last-child{border-bottom:none}
+.storyBody .when{color:rgba(255,255,255,.42); font-size:10.5px; letter-spacing:.3px;
+  text-transform:uppercase; font-variant-numeric:tabular-nums}
+.storyBody .ev.lead .what strong{color:var(--gold)}
+.storyBody .ev.pb .what strong{color:#9fd7ff}
+.storyBody .what{min-width:0}
+.storyBody .what .tag{margin-left:5px}
+.storyBody .watch{border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.05);
+  color:#fff; border-radius:99px; padding:2px 10px; font-size:11px; cursor:pointer;
+  white-space:nowrap}
+.storyBody .watch:hover{background:rgba(255,255,255,.13)}
+.storyBody .watch[disabled]{opacity:.35; cursor:default}
+.storyBody .none{color:rgba(255,255,255,.45); font-size:12.5px; padding:4px 2px}
+
+/* ---------- take them on, or watch them ---------- */
+/* On the row itself: a score worth beating should not need opening first. */
+.rowacts{display:inline-flex; gap:3px; margin-left:7px; vertical-align:middle}
+.rowacts .ract{border:0; background:none; cursor:pointer; padding:1px 3px; border-radius:6px;
+  font-size:14px; line-height:1; opacity:.6; transition:opacity .12s, transform .12s, background .12s}
+tr:hover .rowacts .ract{opacity:.95}
+.rowacts .ract:hover{opacity:1; transform:scale(1.18); background:rgba(255,255,255,.1)}
+.rowacts .ract:disabled{opacity:.3; cursor:default; transform:none}
+/* A touch screen has no hover to reveal them, so there they are simply there. */
+@media (hover:none){ .rowacts .ract{opacity:.8} }

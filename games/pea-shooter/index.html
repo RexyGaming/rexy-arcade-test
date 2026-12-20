@@ -597,10 +597,11 @@ function hidePart(x, y, z, ry = 0, size = 0.22) {
   const C = { m, spin, body, n, size, t: Math.random() * 6, got: false, gotT: 0,
     reveal() { C.shown = true; },
     sync() { spin.getWorldPosition(_cp); body.position.set(_cp.x, _cp.y, _cp.z); body.aabbNeedsUpdate = true; } };
-  body.onPea = (p, pt) => {
+  // take(who, pt): collect it (a pea hit, or a room handing it over, e.g. blown out of its hiding place)
+  C.take = (who, pt) => {
     if (C.got) return true;
-    C.got = true; C.gotT = 0;
-    const who = p.owner || actor || players[0], first = !partsOwned.has(n);
+    C.got = true; C.gotT = 0; C.shown = true;
+    who = who || actor || players[0]; pt = pt || m.position; const first = !partsOwned.has(n);
     for (let i = 0; i < 24; i++) spark(pt, i % 2 ? 0xffd24a : 0x9be36a);
     sfx.fanfare(); credit(2500, who); partFound = n;
     floatText('+' + money(2500), pt);
@@ -609,6 +610,7 @@ function hidePart(x, y, z, ry = 0, size = 0.22) {
     updateHUD();
     return true;
   };
+  body.onPea = (p, pt) => C.take(p.owner, pt);
   C.sync(); parts.push(C); return C;
 }
 function collectPart(n) {
@@ -1556,7 +1558,7 @@ function shoot(pl, want) {   // want: 'f' a frozen pea, 'n' an ordinary one (a f
   else if (want === 'n') k = Math.max(0, pl.ammo.findIndex(x => x !== 'f'));
   pl.cool = 0.22;
   const kind = pl.ammo.splice(k, 1)[0], P = kind === 'f' ? FROZEN : PEA, cam = pl.cam;
-  if (infinitePeas) pl.ammo.push('n');   // ∞: the pod never runs down
+  if (infinitePeas || bonusOn()) pl.ammo.push('n');   // ∞ (or the bonus game): the pod never runs down
   cam.position.copy(pl.eye); cam.rotation.set(pl.pitch, pl.yaw, 0); cam.updateMatrixWorld();
   const dir = cam.getWorldDirection(new THREE.Vector3());
   const start = cam.localToWorld(new THREE.Vector3(0, -0.04, -0.45));
@@ -1672,7 +1674,7 @@ function preStep() {
     if (!_ray.hasHit) continue;
     const bd = _ray.body, pt = new THREE.Vector3().copy(_ray.hitPointWorld), n = new THREE.Vector3().copy(_ray.hitNormalWorld);
     actor = p.owner;
-    if (!b.marked) {
+    if (!b.marked && !bd.noSplat) {   // (noSplat: a room body peas just bounce off, clean: the pea can still do damage after)
       b.marked = true;
       // a body whose hit box sits inside its model (the dress: a slab inside a big skirt) finds where the pea meets the model
       const on = bd.splatOn && bd.splatOn(b.position, v); if (on) { pt.copy(on.point); n.copy(on.normal); }
@@ -2137,16 +2139,18 @@ function setMode(two) {
   players.forEach((pl, i) => {
     const s = spots[i], on = !!s;
     pl.gun.root.visible = on;
-    if (on) {
-      const gy = s.y ?? level.gunY ?? CT;
-      pl.eye.set(s.x, gy + (EYE_Y - CT), s.z); pl.gun.root.position.set(s.x, gy, s.z);
-      pl.gun.body.position.set(s.x, gy + GUN_LIFT + 0.26 * GUN_SCALE, s.z); pl.gun.body.aabbNeedsUpdate = true;
-      if (!pl.gun.body.world) world.addBody(pl.gun.body);
-      pl.yaw = s.yaw ?? (s.x || s.z ? Math.atan2(s.x, s.z) : 0);   // no yaw given: face the middle of the room
-    } else if (pl.gun.body.world) world.removeBody(pl.gun.body);
+    if (on) placeGun(pl, s);
+    else if (pl.gun.body.world) world.removeBody(pl.gun.body);
     pl.pitch = 0.08;
   });
   layout();
+}
+function placeGun(pl, s) {
+  const gy = s.y ?? level.gunY ?? CT;
+  pl.eye.set(s.x, gy + (EYE_Y - CT), s.z); pl.gun.root.position.set(s.x, gy, s.z);
+  pl.gun.body.position.set(s.x, gy + GUN_LIFT + 0.26 * GUN_SCALE, s.z); pl.gun.body.aabbNeedsUpdate = true;
+  if (!pl.gun.body.world) world.addBody(pl.gun.body);
+  pl.yaw = s.yaw ?? (s.x || s.z ? Math.atan2(s.x, s.z) : 0);   // no yaw given: face the middle of the room
 }
 // raised platforms from the level file: { x, z, w, d, h, color?, wood? } — the guns usually stand on one
 const platformObjs = [];
@@ -2351,11 +2355,11 @@ function flyPod(pl, kind) {
 }
 function fmt(t) { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
 function updateHUD() {
-  $('knocked').textContent = `${knockedCount} / ${requiredTotal} knocked off`;
+  $('knocked').textContent = bonusOn() && room.bonus.hud ? room.bonus.hud() : `${knockedCount} / ${requiredTotal} knocked off`;
   $('score').textContent = money(score);
   $('secrets').textContent = `🔍 secrets ${found.size} / ${Object.keys(SECRETS).length}`;
-  $('timer').textContent = fmt(timeLeft);
-  $('timer').classList.toggle('low', timeLeft <= 15 && state === 'play');
+  $('timer').textContent = bonusOn() && !bonus.clock ? (room.bonus.timer?.() || '❄️') : fmt(timeLeft);
+  $('timer').classList.toggle('low', timeLeft <= 15 && state === 'play' && !(bonusOn() && !bonus.clock));
   for (const pl of players) pl.hud.ptag.textContent = money(pl.score);
 }
 function banner(text, gold) { const b = $('banner'); b.textContent = text; b.className = gold ? 'gold' : ''; void b.offsetWidth; b.classList.add('show'); }
@@ -2506,8 +2510,40 @@ function partsLine() {
   const n = partsOwned.size; if (!n && !partFound) return '';
   return `<div class="stat">🔧 ${partFound ? `<b>${PARTS[partFound].name} found!</b> · ` : ''}New pea shooter: <b>${n}</b> / 6 parts</div>`;
 }
+// ---------- 🎮 a room's bonus game ----------
+// A room can have a bonus game (room.bonus). The room starts it mid-round with X.startBonus(): the main clock stops,
+// the guns move to the room's bonus spots, endless peas, the aim turns only yawLim either way, and the room's own
+// tick is paused (fires etc. wait for you). When it's over everything goes back and the round carries on.
+// If it was unlocked but the round ended before it could start (room.bonus.ready()), it plays before the results.
+// room.bonus = { ready(), spots(twoP) → [{x,y,z,yaw}], clock(twoP) → seconds (0: the room says when it's over),
+//               yawLim?, start(X, { twoP, finish }), update(dt), hud?(), timer?(), card?(), stop?() }
+let bonus = null;
+const bonusOn = () => !!bonus && !bonus.done;
+function startBonus(reason) {
+  const G = room.bonus;
+  bonus = { reason, time: timeLeft, ammo: active().map(pl => pl.ammo), clock: G.clock?.(twoP) || 0, done: false };
+  timeLeft = bonus.clock; lastBeep = 99;
+  const spots = G.spots(twoP);
+  active().forEach((pl, i) => {
+    placeGun(pl, spots[i]); pl.pitch = 0.25; pl.yaw0 = pl.yaw; pl.yawLim = G.yawLim ?? Math.PI / 4;
+    pl.ammo = Array(10).fill('n'); pl.cool = 2.5; pl.ads = false; renderPod(pl);
+  });
+  layout();
+  G.start(RX, { twoP, finish: finishBonus });
+  updateHUD();
+}
+function finishBonus() {
+  if (!bonusOn()) return;
+  bonus.done = true; room.bonus.stop?.();
+  active().forEach((pl, i) => { pl.ammo = bonus.ammo[i]; pl.yawLim = 0; pl.cool = 1; pl.ads = false; renderPod(pl); });
+  timeLeft = bonus.time; lastBeep = 99; setMode(twoP);
+  if (bonus.reason) end(bonus.reason);
+  else { banner('Back to the round!'); updateHUD(); }   // started mid-round: carry on where you left off
+}
 function end(reason) {
   if (state !== 'play') return;
+  if (bonusOn()) return;   // the bonus game ends itself (finishBonus)
+  if (!bonus && !EDIT && room.bonus?.ready?.()) { startBonus(reason); return; }   // unlocked too late to play mid-round
   rp.end();   // state → 'over', and the mouse is let go
   const total = requiredTotal, pct = knockedCount / total, clear = knockedCount === total;
   const bonuses = active().map(pl => { const b = clear ? (infinitePeas ? 0 : pl.ammo.length * 20) + Math.ceil(timeLeft) * 10 : 0; pl.score += b; score += b; return b; });
@@ -2528,6 +2564,7 @@ function end(reason) {
     ${infinitePeas ? '<div class="stat inf">∞ Infinite peas: just for fun, this score doesn’t go on the leaderboard</div>' : ''}
     ${twoP ? `<div class="stat"><span class="p1">P1</span> damage bill <b class="bill">£0</b></div><div class="stat"><span class="p2">P2</span> damage bill <b class="bill">£0</b></div><div class="winner">${winner}</div>`
            : `<div class="stat">Damage bill <b class="bill">£0</b></div>`}
+    ${bonus && room.bonus.card ? room.bonus.card() : ''}
     ${partsLine()}
     <div class="secrets">${Object.entries(SECRETS).map(([k, v]) => `<span class="${found.has(k) ? 'on' : ''}">${found.has(k) ? v : '🔒 ???'}</span>`).join('')}</div><br>
     ${arcadePostBlock()}
@@ -2683,6 +2720,7 @@ addEventListener('resize', layout);
 function look(pl, dx, dy) {
   pl.yaw -= dx; pl.pitch -= dy;
   pl.pitch = Math.max(-0.75, Math.min(0.95, pl.pitch));
+  if (pl.yawLim) pl.yaw = Math.max(pl.yaw0 - pl.yawLim, Math.min(pl.yaw0 + pl.yawLim, pl.yaw));
 }
 // ---------- ❄️ the frozen-pea button ----------
 // It starts on the same buttons as Fire, which keeps the old way: peas (frozen or not) fire in the order they're in
@@ -2732,7 +2770,16 @@ function tick(dt) {
   if (editHook) editHook(dt);
   const live = state === 'play' || state === 'over';
   if (live) physics(dt);
-  if (state === 'play' && !RIDE) {   // a ride add-on runs its own rules (no clock, peas or targets)
+  if (state === 'play' && bonusOn()) {   // the room's bonus game: its own clock and rules
+    for (const pl of active()) pl.cool = Math.max(0, pl.cool - dt);
+    room.bonus.update(dt);
+    if (bonus.clock && !bonus.done) {
+      timeLeft -= dt;
+      const s = Math.ceil(timeLeft); if (s <= 10 && s !== lastBeep && s > 0) { lastBeep = s; sfx.beep(); }
+      if (timeLeft <= 0) { timeLeft = 0; finishBonus(); }
+    }
+    updateHUD();
+  } else if (state === 'play' && !RIDE) {   // a ride add-on runs its own rules (no clock, peas or targets)
     timeLeft -= dt;
     for (const pl of active()) pl.cool = Math.max(0, pl.cool - dt);
     const s = Math.ceil(timeLeft); if (s <= 10 && s !== lastBeep && s > 0) { lastBeep = s; sfx.beep(); }
@@ -2743,7 +2790,7 @@ function tick(dt) {
   }
   syncAll(); updatePeas(live ? dt : 0);
   if (live) {
-    updateDoors(dt); room.tick?.(dt);
+    updateDoors(dt); if (!bonusOn()) room.tick?.(dt);   // the room waits while its bonus game is on
   }
   room.always?.(dt); updateParts(dt); updateDebris(live ? dt : 0);
 }
@@ -2841,6 +2888,8 @@ const RX = {
   // effects + helpers rooms can use for their own puzzles
   dmat, geoShard, geoBall, geoGrain, puff, spark, flash, puddle, shatter, knock, rnd, surfaceAt, inBox, PEA, FROZEN, players, hidePart, renderPod,
   get actor() { return actor; }, set actor(v) { actor = v; }, get state() { return state; },
+  get peas() { return peas; }, get twoP() { return twoP; }, money,
+  startBonus: () => { if (state === 'play' && !bonus && !EDIT && room.bonus) startBonus(); },
 };
 const LEVEL_LIST = [{ id: 'kitchen', name: LEVELS[0].name }];
 const okId = id => /^[a-z0-9_][a-z0-9_-]*$/i.test(id || '');   // letters, numbers, - and _ only (no leading _ in real files: GitHub Pages hides those)
@@ -2875,6 +2924,8 @@ let room = ROOMS.kitchen; window.__roomReady = true;
       if (!res.ok) throw new Error(`levels/${want}.json not found`);
       const L = await res.json(); L.id = want;
       if (!okId(L.room)) throw new Error('level has no valid "room"');
+      // check for a newer copy first: a reload doesn't always refresh files the page loads later (an old room after an update)
+      if (!ROOMS[L.room]) await fetch(`rooms/${L.room}.js`, { cache: 'no-cache' }).catch(() => {});
       room = ROOMS[L.room] || (await import(`./rooms/${L.room}.js`)).default;
       level = L;
     } catch (e) { window.__peaFail && window.__peaFail(`Couldn't load level "${want}": ${e.message}`); throw e; }
@@ -2920,7 +2971,7 @@ requestAnimationFrame(frame);
 // handy hooks for testing in the console
 window.PS = { get state() { return state; }, PEA, FROZEN, TUNE, items: () => items, players,
   aim(y, p, i = 0) { players[i].yaw = y; players[i].pitch = p; }, shoot: (i = 0) => shoot(players[i]), start: m => rp.start(+m || 1), world, ammo: (i = 0) => players[i].ammo, rp,
-  get infinite() { return infinitePeas; }, set infinite(v) { infinitePeas = !!v; }, scoreCounts,
+  get bonus() { return bonus; }, finishBonus, get infinite() { return infinitePeas; }, set infinite(v) { infinitePeas = !!v; }, scoreCounts,
   parts, partsOwned, PARTS, get partFound() { return partFound; }, money: () => players.map(p => p.money),
   TOAST, doors, MW, FZ, WINDOW, FEEDER, lamps, found, foundBy, decals, arc: ARC, postRun, giveFrozen(n, i = 0) { for (let k = 0; k < n; k++) players[i].ammo.unshift('f'); renderPod(players[i]); },
   setAds(v, i = 0) { players[i].forceAds = v; }, end, get tour() { return tour; }, tourStep(sec) { for (let i = 0; i < sec * 60; i++) tourUpdate(1 / 60); },

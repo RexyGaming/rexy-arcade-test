@@ -33,7 +33,6 @@
       <input id="email" type="email" placeholder="you@example.com" autocomplete="email">
       <div class="row" style="margin-top:12px;">
         <button class="primary" id="signin">Send magic link</button>
-        <button id="google">Sign in with Google</button>
       </div>
     </div>
 
@@ -96,7 +95,6 @@ $("#signin").onclick = async () => {
   try { await Rexy.signIn($("#email").value.trim()); status("Magic link sent — check your email, then come back here."); }
   catch(e){ status(e.message, true); }
 };
-$("#google").onclick = async () => { try { await Rexy.signInWithGoogle(); } catch(e){ status(e.message,true); } };
 $("#signout").onclick = async () => { await Rexy.signOut(); };
 $("#savename").onclick = async () => {
   try { const r = await Rexy.setDisplayName($("#name").value); status("Name saved: "+r.display_name); refresh(); }

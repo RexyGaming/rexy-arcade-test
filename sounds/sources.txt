@@ -1,0 +1,20 @@
+Where each of these came from, so a replacement can be found later.
+Rob's originals are in C:\Dev\Sandbox\Rexy Racer\sounds.
+
+engine.mp3      digital-car-engine-straight-line-gearshifts-om-fx-1-00-06
+                looped between 2.35s and 3.25s, the flattest stretch in it
+crash-1.mp3     car-crash-impact-smash-gfx-sounds-1-00-03
+crash-2.mp3     car-crash-metal-crunch-jeff-kaale-1-00-04
+crash-3.mp3     car-crash-into-wall-heavy-smartsound-fx-1-00-06
+crash-4.mp3     car-crash-into-wall-heavy-smartsound-fx-heavier-2-00-06
+ui-select.mp3   racing-game-ui-menu-select-gfx-sounds-1-00-00
+ui-click.mp3    racing-game-ui-menu-click-gfx-sounds-1-00-00
+ui-confirm.mp3  racing-game-ui-menu-confirm-gfx-sounds-1-00-00
+ui-locked.mp3   racing-game-ui-locked-item-gfx-sounds-1-00-00
+ui-unlock.mp3   racing-game-ui-unlock-item-gfx-sounds-1-00-01
+
+Not used yet, kept in Rob's folder:
+  race-car-engine-intense-revving-vincentmets ... a real car, revs up and down
+  digital-car-engine-downshift-for-corner-out ... a downshift
+  digital-car-engine-gear-shift-throttle 1, 2 ... throttle blips
+  car-skidding-tire-squeal 1, 2, 4, 5 ......... 1s, 4s, 10s and 5s of squeal

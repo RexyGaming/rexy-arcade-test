@@ -1707,12 +1707,14 @@ function updateStool(dt) {
 
 // ---------- ⚡ the desk: an extension lead under it, plugged into the wall, and a travel mug up top ----------
 // Three steps to disaster: 1) shoot the socket switch on the wall under the desk to turn it ON (the lead's little red
-// light comes on); 2) knock the travel mug off the desk and shoot it along the floor until it's under the desk;
+// light comes on); 2) knock the travel mug off the desk (it slides off an end and stops on the floor beside the desk;
+// nudge it under if it isn't already: beside or in front of the desk counts, the water trickles under to the plugs);
 // 3) shoot its lid off (it's on tight: it only pops off once the mug's down there under the desk). The water runs onto the
 // plugs: BANG, the whole desk is electrified, lightning crackles over it and leaves scorch marks (+£250).
 // (Either order for the last bits: water there first, then switch it on, works too.) Never put drinks near plugs!
 const LEAD = { x: -1.38, z: -1.9 };
-const underDesk = p => p.x > -1.6 && p.x < -1.04 && p.z < -1.5 && p.y < 0.3;
+// under the desk, or on the floor just in front of it or beside it (the water runs under from there)
+const underDesk = p => p.x > -1.95 && p.x < -0.45 && p.z < -1.2 && p.y < 0.3;
 function buildElectrics(X, top) {
   const { THREE, std, addMesh, staticBody, mats } = X, white = std(0xf4f4f0, { roughness: 0.45 }), dark = std(0x2a2a2a, { roughness: 0.6 });
   const wz = -2.0, sx0 = LEAD.x - 0.12;
@@ -1773,12 +1775,23 @@ function mugHit(it, p, pt) {
   X.puddle(mouth.x, mouth.z, 0x9fd4ff, 0.2, 0.55, 0.3);
   for (let i = 0; i < 14; i++) X.addDebris(X.geoShard, X.dmat(0xbfe6ff, { op: 0.6 }), mouth, X.rnd(0.005, 0.012), new X.THREE.Vector3(ax.x * 0.8 + X.rnd(-0.4, 0.4), X.rnd(0.2, 0.7), ax.z * 0.8 + X.rnd(-0.4, 0.4)), { sy: 0.3 });
   const E = S.elec;
-  if (E && (underDesk(mouth) || Math.hypot(mouth.x - LEAD.x, mouth.z - LEAD.z) < 0.4)) { E.wet = true; if (E.on) E.drip = 0; }
+  // it's under (or right by) the desk: the water trickles across the floor to the plugs
+  if (E) {
+    E.wet = true; if (E.on) E.drip = 0;
+    const n = Math.ceil(Math.hypot(LEAD.x - mouth.x, LEAD.z - mouth.z) / 0.12);
+    for (let i = 1; i <= n; i++) { const u = i / n; X.puddle(mouth.x + (LEAD.x - mouth.x) * u + X.rnd(-0.03, 0.03), mouth.z + (LEAD.z + 0.06 - mouth.z) * u, 0x9fd4ff, X.rnd(0.07, 0.11), 0.5, 0.3); }
+  }
 }
 function updateElectrics(dt) {
   const E = S.elec; if (!E) return;
   if (!E.mug && (E.mug = X.items.find(i => i.name === 'Travel mug'))) {   // the walls don't bat it back out from under the desk, and it slides more than it rolls
-    E.mug.noBump = true; E.mug.body.material = X.mats.mSlide; E.mug.body.angularDamping = 0.6;
+    E.mug.noBump = true; E.mug.body.angularDamping = 0.6; E.mug.mat0 = E.mug.body.material;
+  }
+  // slippy on the desk (a shot slides it off the end, onto the floor beside the desk); on the floor it soon stops
+  // where it lands (slippy there, it skated right across the room), so you can nudge it under with a few shots
+  if (E.mug && !E.mug.gone) {
+    const b = E.mug.body, low = b.position.y < 0.15;
+    b.material = low ? E.mug.mat0 : X.mats.mSlide; b.linearDamping = low ? 0.75 : 0.01; b.angularDamping = low ? 0.9 : 0.6;
   }
   if (E.drip != null && !E.live) {   // the water creeps across to the plugs… fizz…
     E.drip += dt;

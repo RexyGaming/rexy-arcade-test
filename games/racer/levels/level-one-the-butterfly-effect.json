@@ -2,7 +2,7 @@
   "format": "rexy-racer-level",
   "version": 1,
   "id": "level-one-the-butterfly-effect",
-  "title": "Level One -  The Butterfly Effect",
+  "title": "Level One - The Butterfly Effect",
   "byline": "",
   "blurb": "3 laps of a figure of eight. The two halves cross on a bridge, so once a lap you drop into the tunnel underneath and come out the far side. Nothing here can kill you — grass, cones and barriers only cost you speed.",
   "tips": [
@@ -18,9 +18,9 @@
   "coinR": 55,
   "coinBonus": 0.5,
   "edgePad": 50,
-  "gold": 123,
-  "silver": 186,
-  "bronze": 246,
+  "gold": 30,
+  "silver": 60,
+  "bronze": 90,
   "mode": "league",
   "laps": 3,
   "roads": [

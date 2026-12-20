@@ -225,8 +225,46 @@
     ]
   },
   {
+    "id": "pea-shooter-christmas",
+    "title": "Pea Shooter — Christmas Eve",
+    "description": "The front room on Christmas Eve: a roaring fire, stockings, a tree and a giant inflatable Santa. Ruin Christmas, if you can.",
+    "thumb": "art/pea-shooter-christmas.webp",
+    "url": "games/pea-shooter/index.html?level=christmas",
+    "inputs": [
+      "mouse",
+      "gamepad",
+      "touchscreen",
+      "keyboard",
+      "rexy_wheels"
+    ],
+    "category": "Home",
+    "score": {
+      "type": "money",
+      "note": "The damage bill in whole pounds."
+    },
+    "status": "live",
+    "bonuses": [
+      "tinsel",
+      "stocking",
+      "tinselfire",
+      "treefall",
+      "treefire",
+      "ruined",
+      "lights",
+      "nativity",
+      "snowman",
+      "santa",
+      "stripped",
+      "deflated",
+      "neon",
+      "advent",
+      "heirlooms",
+      "booze"
+    ]
+  },
+  {
     "id": "level-one-the-butterfly-effect",
-    "title": "Rexy Racer — Level One -  The Butterfly Effect",
+    "title": "Rexy Racer — Level One - The Butterfly Effect",
     "description": "Three laps of a figure of eight. Pick a car, and chase a ghost.",
     "thumb": "art/level-one-the-butterfly-effect.png",
     "url": "games/racer/index.html?level=level-one-the-butterfly-effect",
@@ -244,6 +282,160 @@
       "base": 600000,
       "decimals": 2,
       "note": "Submitted as base minus total milliseconds, so faster is a higher score."
+    },
+    "status": "live"
+  },
+  {
+    "id": "santa-slay-easy",
+    "title": "Santa Slays · Easy",
+    "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. Fewer, slower naughties.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html?diff=easy",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas you saved."
+    },
+    "shelf": false,
+    "status": "live"
+  },
+  {
+    "id": "santa-slay",
+    "title": "Santa Slays",
+    "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. Pick Easy, Normal or Hard in the game: each has its own board.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas you saved."
+    },
+    "status": "live"
+  },
+  {
+    "id": "santa-slay-hard",
+    "title": "Santa Slays · Hard",
+    "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. More naughties, faster, and they shoot back sooner.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html?diff=hard",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas you saved."
+    },
+    "shelf": false,
+    "status": "live"
+  },
+  {
+    "id": "santa-slay-coop-easy",
+    "title": "Santa Slays · 2-player co-op · Easy",
+    "description": "Team up: two slime cannons on Santa’s sleigh, one team score. Fewer, slower naughties.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html?coop&diff=easy",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas the two of you saved."
+    },
+    "shelf": false,
+    "board": {
+      "control": "all",
+      "filters": [
+        [
+          "all",
+          "Everything"
+        ],
+        [
+          "wheels",
+          "Hand wheels"
+        ]
+      ],
+      "note": "Co-op teams mix controllers, so this board has just two choices."
+    },
+    "status": "live"
+  },
+  {
+    "id": "santa-slay-coop",
+    "title": "Santa Slays · 2-player co-op",
+    "description": "Team up: two slime cannons on Santa’s sleigh, one team score. Pick Easy, Normal or Hard in the game: each has its own board.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html?coop",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas the two of you saved."
+    },
+    "board": {
+      "control": "all",
+      "filters": [
+        [
+          "all",
+          "Everything"
+        ],
+        [
+          "wheels",
+          "Hand wheels"
+        ]
+      ],
+      "note": "Co-op teams mix controllers, so this board has just two choices."
+    },
+    "status": "live"
+  },
+  {
+    "id": "santa-slay-coop-hard",
+    "title": "Santa Slays · 2-player co-op · Hard",
+    "description": "Team up: two slime cannons on Santa’s sleigh, one team score. More naughties, faster, and they shoot back sooner.",
+    "thumb": "art/santa-slay.webp",
+    "url": "games/santa-slay/index.html?coop&diff=hard",
+    "inputs": [
+      "rexy_wheels",
+      "mouse",
+      "gamepad",
+      "touchscreen"
+    ],
+    "score": {
+      "type": "points",
+      "note": "How much of Christmas the two of you saved."
+    },
+    "shelf": false,
+    "board": {
+      "control": "all",
+      "filters": [
+        [
+          "all",
+          "Everything"
+        ],
+        [
+          "wheels",
+          "Hand wheels"
+        ]
+      ],
+      "note": "Co-op teams mix controllers, so this board has just two choices."
     },
     "status": "live"
   }

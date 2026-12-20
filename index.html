@@ -31,6 +31,15 @@
 <div class="drawer hidden" id="drawer">
   <div class="card drawerCard">
     <div id="signedOut">
+      <div class="section-label">Just want to play?</div>
+      <p class="muted small">
+        Every game works without an account. Play as a guest now, and sign in later
+        if you want your scores on the boards.
+      </p>
+      <div class="row" style="margin-bottom:4px">
+        <button class="primary" id="btnGuest">Play as guest</button>
+      </div>
+      <div class="hr"></div>
       <div class="section-label">Sign in</div>
       <p class="muted small">
         Signing in once here carries through to every game, so your scores land on
@@ -42,7 +51,6 @@
       <input type="password" id="pw" placeholder="If you've set one" autocomplete="current-password">
       <div class="row" style="margin-top:12px">
         <button class="primary" id="btnPw">Sign in</button>
-        <button id="btnGoogle">Google</button>
       </div>
       <div class="hr"></div>
       <p class="muted small">
@@ -107,6 +115,7 @@
   <div class="gameLayout">
     <div class="screen" id="screen">
       <iframe id="gameFrame" title="game" allow="pointer-lock; fullscreen; gamepad"></iframe>
+      <button id="btnFillExit" aria-label="Leave full screen">✕</button>
     </div>
 
     <aside class="card boardPanel">
@@ -130,6 +139,13 @@
       </div>
 
       <div class="status" id="boardStatus" style="margin-top:12px">&nbsp;</div>
+
+      <!-- How the board came to look like this. Every run ever posted is still
+           a row in the table, so this is read rather than recorded. -->
+      <details class="story" id="story">
+        <summary>The story so far</summary>
+        <div class="storyBody" id="storyBody"></div>
+      </details>
     </aside>
   </div>
 </main>

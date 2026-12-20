@@ -10,8 +10,26 @@
 // ============================================================
 import * as Rexy from "./lib/rexy-leaderboard.js";
 import * as Bonus from "./lib/rexy-bonuses.js";   // hidden-bonus finds (Pea Shooter)
+import * as UI from "./lib/rexy-ui-sound.js";    // the arcade's own clicks
 
 const $ = (id) => document.getElementById(id);
+
+// ---------- the clicks ----------
+// One listener for the whole shell rather than a line on every button, so a
+// row that did not exist when the page loaded sounds like one that did. What
+// a thing does decides which sound it gets: a poster or a row you are moving
+// onto selects, the card that starts a game confirms, a game that is not out
+// yet is locked, and everything else is an ordinary click.
+UI.warm();
+document.addEventListener("pointerdown", (e) => {
+  const t = e.target.closest?.(".gcard, .poster, button, summary");
+  if (!t || t.disabled) return;
+  const soon = t.classList.contains("gcard") && t.dataset.soon === "1";
+  UI.play(soon ? "locked"
+        : t.classList.contains("gcard") ? "confirm"
+        : t.classList.contains("poster") ? "select"
+        : "click");
+}, true);
 const el = {
   dot: $("authDot"), who: $("whoami"), btnAuth: $("btnAuth"),
   drawer: $("drawer"), signedOut: $("signedOut"), signedIn: $("signedIn"),
@@ -22,6 +40,7 @@ const el = {
   gTitle: $("gTitle"), gCredit: $("gCredit"),
   fControl: $("fControl"), fPeriod: $("fPeriod"),
   boardBody: $("boardBody"), boardStatus: $("boardStatus"),
+  story: $("story"), storyBody: $("storyBody"),
 };
 
 let currentUser = null, currentProfile = null;
@@ -96,7 +115,7 @@ function renderAuth() {
     if (!el.dname.value) el.dname.value = name || "";
     if (!name) { openDrawer(); say("Pick a display name — it's what shows on the leaderboards."); }
   } else {
-    el.who.textContent = "Not signed in";
+    el.who.textContent = isGuest() ? "Playing as guest" : "Not signed in";
     el.who.classList.add("muted");
     el.btnAuth.textContent = "Sign in";
     setDot("off");
@@ -118,6 +137,13 @@ $("btnCloseB").onclick = closeDrawer;
 el.drawer.addEventListener("click", (e) => { if (e.target === el.drawer) closeDrawer(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
+// Play as guest: no account needed to play anything; it just says so and closes the panel.
+// (Posting a score to a board still needs an account.)
+const isGuest = () => { try { return localStorage.getItem("rexy.guest") === "1"; } catch (e) { return false; } };
+$("btnGuest").onclick = () => {
+  try { localStorage.setItem("rexy.guest", "1"); } catch (e) {}
+  closeDrawer(); renderAuth(); say("Playing as a guest. Sign in any time to put your scores on the boards.");
+};
 $("btnPw").onclick = async () => {
   const email = el.email.value.trim(), pw = el.pw.value;
   if (!email || !pw) { say("Enter your email and password, or use the email link below.", true); return; }
@@ -140,10 +166,6 @@ $("btnMagic").onclick = async () => {
   if (!email) { say("Enter your email address first.", true); return; }
   try { say("Sending…"); await Rexy.signIn(email);
         say("Link sent. Open it on this device — it returns you here signed in."); }
-  catch (e) { say(humanError(e), true); }
-};
-$("btnGoogle").onclick = async () => {
-  try { say("Redirecting to Google…"); await Rexy.signInWithGoogle(); }
   catch (e) { say(humanError(e), true); }
 };
 $("btnSignOut").onclick = async () => {
@@ -177,7 +199,6 @@ const TEST = (() => {
 })();
 const playable = (g) => g.status === "live" || (TEST && g.status === "test");
 const listed = (g) => g.status !== "test" || TEST;
-
 function cardHTML(g) {
   const live = playable(g);
   const thumb = g.thumb ? ` style="background-image:url('${esc(g.thumb)}')"` : "";
@@ -218,6 +239,10 @@ const GROUPS = [
     skin: "skin-pea",
     tag: "Clear the room before the timer runs out — and find what is hidden in it.",
     test: (g) => (g.url || "").includes("games/pea-shooter/") },
+  { id: "santa-slay", name: "Santa Slays", logo: "games/santa-slay/santa-slays-logo.webp",
+    skin: "skin-santa",
+    tag: "Slime the naughties before they steal Christmas.",
+    test: (g) => (g.url || "").includes("games/santa-slay/") },
 ];
 // Anything that belongs to no game of its own still needs somewhere to live.
 const LOOSE = { id: "more", name: "More games", logo: null, skin: "skin-more",
@@ -243,7 +268,9 @@ const shelfId = () => {
   return m ? decodeURIComponent(m[1]) : null;
 };
 const shelfOf = (id) => (id === LOOSE.id ? LOOSE : GROUPS.find((g) => g.id === id)) || null;
-const gamesOn = (sh) => GAMES.filter(listed).filter((g) => {
+// "shelf": false in games.json keeps a board off the shelf (it still opens by link, and its game can switch to it):
+// Santa Slays shows just Normal solo and co-op; Easy and Hard are picked inside the game.
+const gamesOn = (sh) => GAMES.filter(listed).filter((g) => g.shelf !== false).filter((g) => {
   const gr = groupOf(g);
   return sh === LOOSE ? !gr : gr === sh;
 });
@@ -415,9 +442,18 @@ async function hydrateThumbs() {
 function renderControlFilter() {
   // CONTROL_FILTERS is "all", the hand-wheels group, then every control, so
   // the whole list comes from the SDK and a new control appears here on its own.
-  el.fControl.innerHTML = Rexy.CONTROL_FILTERS
+  // A game can trim the list in games.json (board.filters: [[value, label], ...]), e.g. Santa Slays' co-op
+  // boards offer just Everything and Hand wheels, since a team often plays on two different controllers.
+  el.fControl.innerHTML = filterList(activeGame)
     .map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
   el.fControl.value = filterControl;
+}
+function filterList(g) { return (g && g.board && Array.isArray(g.board.filters) && g.board.filters.length) ? g.board.filters : Rexy.CONTROL_FILTERS; }
+// the best filter on this game's list for a run on `control`: the one asked for if it's there, else one that covers it
+function fitFilter(g, want, control) {
+  const ks = filterList(g).map(([k]) => k);
+  if (ks.includes(want) && (!control || Rexy.filterCovers(want, control))) return want;
+  return ks.find((k) => k !== "all" && control && Rexy.filterCovers(k, control)) || (ks.includes("all") ? "all" : ks[0]);
 }
 el.fControl.onchange = () => { filterControl = el.fControl.value; loadBoard(); };
 el.fPeriod.querySelectorAll("button").forEach((b) => {
@@ -437,6 +473,10 @@ function boardHead(bonuses) {
 async function loadBoard() {
   if (!activeGame) return;
   closeChallenge();
+  // A reload means a time may have been posted, so whatever the story said is
+  // out of date. Redraw it if it is open; otherwise let opening it do the work.
+  storyFor = null;
+  if (el.story.open) drawStory();
   boardSay("Loading…");
   try {
     const g = activeGame, hasB = !!(g.bonuses && g.bonuses.length);
@@ -461,7 +501,7 @@ async function loadBoard() {
       el.boardBody.innerHTML = rows.map((r, i) => `
         <tr class="${r.user_id === meId ? "me " : ""}${canChallenge(g) ? "pickable" : ""}" data-i="${i}">
           <td class="rank">${r.rank}</td>
-          <td>${esc(r.display_name)}</td>
+          <td>${esc(r.display_name)}${rowActs(g, i)}</td>
           <td class="num" style="text-align:right">${esc(formatScore(activeGame, r.score))}</td>${bCells(r)}
           <td><span class="tag">${esc(Rexy.controlLabel(r.control))}</span></td>
         </tr>`).join("");
@@ -483,6 +523,106 @@ async function loadBoard() {
     el.boardBody.innerHTML = `<tr class="emptyRow"><td colspan="6">Board unavailable.</td></tr>`;
     boardSay(humanError(e), true);
   }
+}
+
+// ---------- the story of a board ----------
+// Every run anybody has posted is still a row in the table, so this is read,
+// not recorded: who turned up, who beat their own time, and who took the lead
+// off whom, in the order it happened. Each line keeps the lap that did it, so
+// the record of a chart position is the race itself and not just a number.
+const ago = (iso) => {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return "just now";
+  const m = s / 60; if (m < 60) return Math.round(m) + "m ago";
+  const h = m / 60; if (h < 24) return Math.round(h) + "h ago";
+  const d = h / 24; if (d < 7) return Math.round(d) + "d ago";
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+let storyFor = null;                       // the game whose story is drawn
+async function drawStory() {
+  const game = activeGame;
+  if (!game) return;
+  el.storyBody.innerHTML = `<div class="none">Reading the board's history…</div>`;
+  let evs = [];
+  try {
+    const runs = await Rexy.getHistory(game.id);
+    if (game !== activeGame) return;
+    evs = Rexy.boardStory(runs, filterControl).reverse();      // newest first
+  } catch (e) {
+    el.storyBody.innerHTML = `<div class="none">${esc(humanError(e))}</div>`;
+    return;
+  }
+  storyFor = game.id + "|" + filterControl;
+  if (!evs.length) {
+    el.storyBody.innerHTML = `<div class="none">Nothing on this board yet. First time posted writes the first line.</div>`;
+    return;
+  }
+  const fmt = (v) => esc(formatScore(game, v));
+  el.storyBody.innerHTML = evs.map((e) => {
+    const what = e.kind === "lead"
+      ? (e.from
+          ? `<strong>${esc(e.who)}</strong> took the lead from ${esc(e.from)}, ${fmt(e.score)} against ${fmt(e.beat)}`
+          : `<strong>${esc(e.who)}</strong> set the first time on the board, ${fmt(e.score)}`)
+      : e.kind === "pb"
+        ? `<strong>${esc(e.who)}</strong> beat their own ${fmt(e.was)} with ${fmt(e.score)}`
+        : `<strong>${esc(e.who)}</strong> arrived with ${fmt(e.score)}`;
+    return `<div class="ev ${e.kind}">`
+      + `<span class="when">${esc(ago(e.at))}</span>`
+      + `<span class="what">${what}<span class="tag">${esc(Rexy.controlLabel(e.control))}</span></span>`
+      + (canChallenge(game)
+          ? `<button class="watch" data-run="${e.run_id}"`
+            + (e.rival_run_id ? ` data-rival="${e.rival_run_id}" data-rivalname="${esc(e.rival || "")}"` : "")
+            + `>${ACT_WATCH} Watch</button>`
+          : `<span></span>`)
+      + `</div>`;
+  }).join("");
+}
+// Watching one of those laps is the same machinery as Spectate on a board row:
+// fetch that run's own recording and hand it to the game next door.
+el.storyBody.addEventListener("click", async (ev) => {
+  const b = ev.target.closest(".watch");
+  if (!b || b.disabled) return;
+  const id = +b.dataset.run, rival = +b.dataset.rival || 0, game = activeGame;
+  const label = `${ACT_WATCH} Watch`;
+  b.disabled = true; b.textContent = "…";
+  let got = null, other = null;
+  try {
+    // A line of the story is a race: the lap that did it, and the lap it was
+    // done to. Fetch both and the game can run them against each other on one
+    // clock, which is the thing actually worth watching.
+    [got, other] = await Promise.all([
+      Rexy.getRunGhostById(id),
+      rival ? Rexy.getRunGhostById(rival).catch(() => null) : null,
+    ]);
+  }
+  catch (e) { b.textContent = label; b.disabled = false; boardSay(humanError(e), true); return; }
+  if (game !== activeGame) return;
+  b.textContent = label; b.disabled = false;
+  if (!got) { boardSay("No lap was kept with that time \u2014 there is nothing to watch.", true); return; }
+  const who = got.run.player_name || "that lap";
+  postToGame({ type: "rexy:spectate", id: game.id, ghost: got.ghost, name: who,
+               ghost2: other ? other.ghost : null,
+               name2: other ? (b.dataset.rivalname || other.run.player_name || "") : "" });
+  boardSay(other
+    ? `Watching both laps \u2014 V to follow the other car, E to explore the map.`
+    : `Watching the lap that did it \u2014 E to explore the map, Esc to stop.`);
+});
+el.story.addEventListener("toggle", () => {
+  if (el.story.open && storyFor !== activeGame?.id + "|" + filterControl) drawStory();
+});
+
+// Two things you can do with somebody else's time, offered on the row itself
+// rather than hidden behind opening it: take them on, or watch how they did
+// it. Only on games whose runs carry the lap - a score with no recording
+// behind it has nothing to challenge and nothing to watch.
+const ACT_CHALLENGE = "\u2694\uFE0F";   // crossed swords: have at them
+const ACT_WATCH     = "\u{1F440}";      // eyes: sit and watch the lap
+function rowActs(g, i) {
+  if (!canChallenge(g)) return "";
+  return `<span class="rowacts">`
+    + `<button class="ract" data-act="chal" data-i="${i}" title="Challenge this lap">${ACT_CHALLENGE}</button>`
+    + `<button class="ract" data-act="spec" data-i="${i}" title="Watch this lap">${ACT_WATCH}</button>`
+    + `</span>`;
 }
 
 // ---------- challenge: race the lap behind a time ----------
@@ -534,7 +674,29 @@ async function pickRow(tr) {
     closeChallenge();
   };
 }
-el.boardBody.addEventListener("click", (e) => {
+el.boardBody.addEventListener("click", async (e) => {
+  const act = e.target.closest(".ract");
+  if (act) {
+    e.stopPropagation();
+    const row = boardRows[+act.dataset.i], game = activeGame;
+    if (!row) return;
+    const was = act.textContent;
+    act.disabled = true; act.textContent = "\u2026";
+    let got = null;
+    try { got = await Rexy.getRunGhost(game.id, row); }
+    catch (err) { boardSay(humanError(err), true); }
+    act.textContent = was; act.disabled = false;
+    if (game !== activeGame) return;
+    if (!got) { boardSay("No lap was kept with this time — there is nothing to race.", true); return; }
+    if (act.dataset.act === "chal") {
+      postToGame({ type: "rexy:challenge", id: game.id, ghost: got.ghost, name: row.display_name });
+      boardSay(`Challenging ${row.display_name} — start a race and you are on their lap.`);
+    } else {
+      postToGame({ type: "rexy:spectate", id: game.id, ghost: got.ghost, name: row.display_name });
+      boardSay(`Watching ${row.display_name}'s lap — E to explore the map, Esc to stop.`);
+    }
+    return;
+  }
   if (e.target.closest("button")) return;
   const tr = e.target.closest("tr[data-i]");
   if (tr && canChallenge(activeGame)) pickRow(tr);
@@ -544,7 +706,25 @@ el.boardBody.addEventListener("click", (e) => {
 function postToGame(msg) {
   try { el.frame.contentWindow?.postMessage(msg, location.origin); } catch (e) {}
 }
+// ---------- anonymous play counts ----------
+// How long each game is played for (only while the page is on screen), sent when
+// you leave the game or close the page. Signed in or guest, nothing that says who.
+const play = { id: null, ms: 0, since: 0 };
+function playTick() { if (play.id && play.since) { play.ms += performance.now() - play.since; play.since = document.hidden ? 0 : performance.now(); } }
+function playStart(g) { playEnd(); Object.assign(play, { id: g.id, ms: 0, since: document.hidden ? 0 : performance.now() }); }
+function playEnd() {
+  if (!play.id) return;
+  playTick();
+  let first = false;   // this browser's first counted play (a glance under 5 s isn't counted, so doesn't use it up)
+  if (play.ms >= 5000) try { first = !localStorage.getItem("rexy.played"); localStorage.setItem("rexy.played", "1"); } catch (e) {}
+  Rexy.logPlay(play.id, play.ms / 1000, { guest: !currentUser, newVisitor: first });
+  play.id = null; play.ms = 0; play.since = 0;
+}
+document.addEventListener("visibilitychange", () => { if (!play.id) return; if (document.hidden) playTick(); else play.since = performance.now(); });
+addEventListener("pagehide", playEnd);
+
 function openGame(g) {
+  playStart(g);
   activeGame = g;
   const gr = groupOf(g);
   $("btnBack").textContent = gr ? "← " + gr.name : "← Arcade";
@@ -558,7 +738,19 @@ function openGame(g) {
   loadBoard();
   scrollTo(0, 0);
 }
+// show a sibling board (same shelf) beside the running game, without reloading the game. True if it changed.
+function switchBoard(id) {
+  if (!activeGame || id === activeGame.id) return false;
+  const sib = GAMES.find((x) => x.id === id);
+  if (!sib || !groupOf(sib) || groupOf(sib) !== groupOf(activeGame)) return false;
+  activeGame = sib; el.gTitle.textContent = sib.title; el.gCredit.textContent = sib.credit || "";
+  filterControl = defaultFilter(sib); renderControlFilter();
+  try { history.replaceState(null, "", "#game=" + sib.id); } catch (e) {}   // no hashchange, so the game isn't reloaded
+  return true;
+}
 function closeGame() {
+  playEnd();
+  document.body.classList.remove("fillscreen");
   activeGame = null;
   el.frame.src = "about:blank";
   el.viewGame.classList.add("hidden");
@@ -580,11 +772,60 @@ $("btnBack").onclick = () => {
 };
 $("brandHome").onclick = () => { location.hash = ""; };
 $("brandHome").addEventListener("keydown", (e) => { if (e.key === "Enter") location.hash = ""; });
-$("btnGameFull").onclick = () => {
+// iPhone Safari has no full screen for a page (only for videos; iPad does have it). There the game fills the
+// window instead: the frame covers the whole page, with a ✕ to come back out. Safari's own bars still show.
+const realFull = () => !!((document.fullscreenEnabled || document.webkitFullscreenEnabled)
+  && (el.screen.requestFullscreen || el.screen.webkitRequestFullscreen));
+const isFilled = () => document.body.classList.contains("fillscreen");
+const anyFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || isFilled();
+function setFilled(on) {
+  if (on === isFilled()) return;
+  document.body.classList.toggle("fillscreen", on);
+  if (on) scrollTo(0, 0);
+  tellFull();
+}
+const goFull = () => {
   const s = el.screen;
-  if (!document.fullscreenElement) (s.requestFullscreen || s.webkitRequestFullscreen)?.call(s);
+  if (anyFull()) return;
+  if (realFull()) (s.requestFullscreen || s.webkitRequestFullscreen).call(s);
+  else setFilled(true);
+};
+const leaveFull = () => {
+  if (isFilled()) setFilled(false);
   else (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
 };
+$("btnGameFull").onclick = () => { if (!anyFull()) goFull(); else leaveFull(); };
+$("btnFillExit").onclick = () => setFilled(false);
+// Escape is the browser's way out of full screen and the game's way to pause,
+// and ordinarily the first wins: the window is back before any page hears the
+// key. Keyboard lock is the way out of that, and it is meant for exactly this
+// - while the page is full screen the key comes to us instead, and leaving
+// full screen becomes press-and-hold Escape, which the browser says on screen
+// itself. Chrome and Edge only; everywhere else Escape behaves as it always
+// did, which is why nothing here depends on it working.
+//
+// It is the frame that goes full screen, not the game inside it, so the lock
+// belongs to this page even though the key is usually wanted by the game. The
+// focused element is inside the frame, so the keydown lands there anyway.
+const kb = () => (navigator.keyboard && navigator.keyboard.lock ? navigator.keyboard : null);
+function holdEscape(on) {
+  const k = kb();
+  if (!k) return;
+  try {
+    if (on) { const p = k.lock(["Escape"]); if (p && p.catch) p.catch(() => {}); }
+    else k.unlock();
+  } catch (e) {}
+}
+// It is the frame that goes full screen, not the game inside it, so the game
+// cannot see the difference for itself; it is told what happened, and can ask
+// to go back in off the click that takes its pause card down.
+const tellFull = () => {
+  const full = anyFull();
+  holdEscape(full);               // and let it go the moment we are out
+  postToGame({ type: "rexy:fullscreen", full });
+};
+document.addEventListener("fullscreenchange", tellFull);
+document.addEventListener("webkitfullscreenchange", tellFull);
 
 // ---------- the game contract ----------
 // A game posts {type:'rexy:gameover', id, score, control} when a run ends.
@@ -595,6 +836,11 @@ addEventListener("message", (e) => {
   const d = e.data;
   if (!d || typeof d !== "object") return;
 
+  // One game can post to several boards (Santa Slays: a board per difficulty, solo and co-op). The game says which
+  // board it's on (rexy:board, as you change difficulty or start a round); a run posted to a sibling board on the
+  // same shelf moves there too. The game itself keeps running.
+  if (d.type === "rexy:board" && d.id) { if (switchBoard(d.id)) loadBoard(); return; }
+  if (d.type === "rexy:gameover" && activeGame && d.id !== activeGame.id) switchBoard(d.id);
   if (d.type === "rexy:gameover" && activeGame && d.id === activeGame.id) {
     // Don't hide their own run, and don't quote them a rank against a board
     // they are not looking at. The game says which board it had its run ranked
@@ -602,7 +848,7 @@ addEventListener("message", (e) => {
     // cover the run, move to that board rather than to "all".
     const ranked = d.board || d.control || "all";
     if (d.control && !Rexy.filterCovers(filterControl, d.control)) {
-      filterControl = Rexy.filterCovers(ranked, d.control) ? ranked : d.control;
+      filterControl = fitFilter(activeGame, Rexy.filterCovers(ranked, d.control) ? ranked : d.control, d.control);
       renderControlFilter();
     }
     loadBoard();
@@ -613,9 +859,10 @@ addEventListener("message", (e) => {
   // The game says which control a run is being driven on as it starts, so the
   // board beside it is the board the run is going on - not the one the level
   // happens to open with.
+  if (d.type === "rexy:fullscreen" && activeGame) { goFull(); return; }
   if (d.type === "rexy:control" && activeGame && d.id === activeGame.id && d.control) {
     if (filterControl !== d.control && !Rexy.filterCovers(filterControl, d.control)) {
-      filterControl = d.control;
+      filterControl = fitFilter(activeGame, d.control, d.control);
       renderControlFilter();
       loadBoard();
     }

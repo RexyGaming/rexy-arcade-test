@@ -165,6 +165,7 @@ Each player's entry from `rp.poll(dt)` has:
 | `headArt` | — | Extra HTML under the logo (Pea Shooter puts its turret drawing here). |
 | `howTo()` | — | `[emoji, html]` lines for the title card. The kit adds the 🎮 controls line itself, in the right wording for P1's device. |
 | `controlsLineAt` | `1` | Where in the list the 🎮 line goes. |
+| `controlsLine` | `null` | The title card's 🎮 line. `null` = the standard line: "Best played with Rexy Wheels, but you can also use a mouse, gamepad, touchscreen or keyboard", plus, in 2-player games, that 2 players can mix them, even two on one touchscreen (and one gamepad, where the One pad, two players button shows). A string or `() => string` = your own words. `'device'` = the old line for P1's current device. |
 | `menuExtra()` / `onMenu(m)` | — | Extra HTML under the header (e.g. a level picker of `<button data-m="L:kitchen">`), and what its buttons do. |
 | `onStart(n)`, `onPause()`, `onResume()`, `onQuit()` | — | Hooks. Without `onQuit`, Quit goes back to the title card. |
 | `pauseInfo()` | — | A line of HTML under "Paused" (e.g. the score). |

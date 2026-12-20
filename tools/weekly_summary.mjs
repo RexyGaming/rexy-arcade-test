@@ -92,6 +92,18 @@ for (const g of GAMES.filter(x => x.status === 'live')) {
 if (!anyBoard) out.push('', 'Nothing on the boards yet — the first submitted run starts them off.');
 out.push('');
 
+// plays this week, signed in or as a guest (anonymous counts: migration-play-sessions.sql)
+out.push('### Plays this week', '');
+try {
+  const plays = await rpc('get_play_stats', { p_days: 7 });
+  if (!plays.length) out.push('No plays recorded yet.');
+  else {
+    out.push('| game | plays | as guest | new visitors | minutes | avg minutes |', '|---|---:|---:|---:|---:|---:|');
+    for (const p of plays) out.push(`| ${esc(title(p.game_id))} | ${p.plays} | ${p.guest_plays} | ${p.new_visitors} | ${p.total_minutes} | ${p.avg_minutes} |`);
+  }
+} catch (e) { out.push('Play counts not set up yet (run leaderboard/migration-play-sessions.sql in Supabase).'); }
+out.push('');
+
 out.push('### Players', '',
   `${totalPlayers} signed up, ${totalRuns} run${totalRuns === 1 ? '' : 's'} recorded all time.`);
 if (newPlayers.length)

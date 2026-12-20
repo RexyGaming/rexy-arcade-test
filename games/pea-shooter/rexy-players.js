@@ -14,7 +14,9 @@
 //  See README.md next to this file for how to use it. Copy this file into the game's folder; don't edit the copy.
 //  Fix it here in Rexy Arcade/lib/players/ and copy it again.
 // =====================================================================
-export const KIT_VERSION = '1.6.7';   // 1.6.7: ← Exit to arcade on the title and pause cards when the game runs inside the arcade (opt.exitButton, opt.onExit); opt.pauseExtra; unknown pause buttons go to opt.onMenu
+export const KIT_VERSION = '1.6.9';   // 1.6.9: the Controls menu's Gamepad dropdown opens again (a click on it redrew the card)
+                                      // 1.6.8: the title card's 🎮 line lists every way to play (Rob's words) instead of P1's current device; opt.controlsLine overrides it
+                                      // 1.6.7: ← Exit to arcade on the title and pause cards when the game runs inside the arcade (opt.exitButton, opt.onExit); opt.pauseExtra; unknown pause buttons go to opt.onMenu
                                       // 1.6.6: opt.modesFirst: the 1P / 2P / Controls buttons (and key summary) sit above the how-to list
                                       // (was: 1.6.5)   // 1.6.5: Sensitivity ×1 by default on every device (saved values reset once); Null drift band = the biggest reading at rest, no margin
                                       // 1.6.4: 1.6.4: "One pad, two players" only on a game deck (Steam Deck, ROG Ally, Legion Go) or with opt.sharedPad: true
@@ -95,6 +97,7 @@ export function createPlayers(o) {
     rexyAxes: [3, 4],      // 🎡 Rexy Wheels in joystick mode: pan wheel, tilt wheel
     rexyButtons: [0, 2],   // ...and the joystick buttons for the game's 1st and 2nd actions (fire, aim/zoom)
     rexySpeed: 3,          // ...and how much faster than a thumb stick they turn (on top of Sensitivity)
+    controlsLine: null,    // the title card's 🎮 line: null = the standard "Best played with Rexy Wheels…" line; a string or () => string = the game's own words; 'device' = the old line for P1's current device
     sharedPad: 'auto',     // the One pad, two players button: 'auto' = only on a game deck; true = always; false = never
     rawMouse: move,        // ask for raw, un-accelerated mouse counts (best for Rexy Wheels)
     stickLabel: move ? 'Move' : 'Aim',
@@ -225,11 +228,24 @@ export function createPlayers(o) {
     return list([['u', 'l', 'd', 'r'].map(n => `<b>${keyName(c.keys[n])}</b>`).join('') + ` to ${L}`, ...actions.map(a => `<b>${keyName(c.keys[a.id])}</b> to ${a.verb || a.label.toLowerCase()}`)]) + '.';
   }
 
+  // the title card's 🎮 line (Rob's wording, 2026-12-17). The 2-player sentence only names what really works here:
+  // two people on one touchscreen always can; on one gamepad only where the One pad, two players button shows.
+  function controlsLine() {
+    const o = opt.controlsLine;
+    if (typeof o === 'function') return o();
+    if (typeof o === 'string' && o !== 'device') return o;
+    if (o === 'device') return howToControl();
+    const one = 'Best played with <b>Rexy Wheels</b>, but you can also use a <b>mouse</b>, <b>gamepad</b>, <b>touchscreen</b> or <b>keyboard</b>.';
+    if (maxP === 1) return one;
+    const pad = opt.sharedPad === true || (opt.sharedPad !== false && deckPad());
+    return one + ` 2 players can use any mix of these, even <b>two people on the same touchscreen${pad ? ' or gamepad' : ''}</b>.`;
+  }
+
   function menu() {
     setState('menu');
     const extra = opt.menuExtra ? opt.menuExtra() : '';
     const lines = (opt.howTo ? opt.howTo() : []).map(([icon, html]) => `<li data-i="${icon}">${html}</li>`);
-    lines.splice(opt.controlsLineAt ?? 1, 0, `<li data-i="🎮">${howToControl()}</li>`);
+    lines.splice(opt.controlsLineAt ?? 1, 0, `<li data-i="🎮">${controlsLine()}</li>`);
     const modes = `<div class="rxp-modes modes">${maxP === 2 ? '<button data-m="1">1 Player</button><button data-m="2">2 Players</button>' : '<button data-m="1">Play</button>'}<span class="rxp-break"></span><button class="ghost" data-m="c">🎮 Controls</button>${exitOn('menu') ? EXIT_BTN : ''}</div>`;
     const keys = `<div class="rxp-keys keys">${maxP === 2 ? `<span class="p1">P1</span> ${ctlSummary(0)} &nbsp; <span class="p2">P2</span> ${ctlSummary(1)}` : ctlSummary(0)}</div>`;
     showCard(`<div class="rxp-menuhead menuhead">
@@ -622,6 +638,7 @@ export function createPlayers(o) {
   card.addEventListener('click', e => {
     if (state !== 'controls') return;
     const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.tagName === 'SELECT') return;   // let dropdowns open (redrawing the card here closed them); 'change' saves the choice
     const i = +b.dataset.i, a = b.dataset.a;
     if (a === 'dev' && b.dataset.v === 'rexy') {   // 🎡 Rexy Wheels in joystick mode: the whole setup in one click
       const c = CFG.p[i], ps = connectedPads(), [ax, ay] = opt.rexyAxes, d = DEFAULT_CFG().p[i];
