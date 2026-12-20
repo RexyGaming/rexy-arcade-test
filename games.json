@@ -263,6 +263,39 @@
     ]
   },
   {
+    "id": "pea-shooter-mancave",
+    "title": "Pea Shooter — Ben's Man Cave",
+    "description": "A workshop with a bar in the corner: a train round the walls, planes on strings, a table saw and a tub of nails. Mind the dartboard.",
+    "thumb": "art/pea-shooter-mancave.webp",
+    "url": "games/pea-shooter/index.html?level=mancave",
+    "inputs": [
+      "mouse",
+      "gamepad",
+      "touchscreen",
+      "keyboard",
+      "rexy_wheels"
+    ],
+    "category": "Home",
+    "score": {
+      "type": "money",
+      "note": "The damage bill in whole pounds."
+    },
+    "status": "live",
+    "bonuses": [
+      "axe",
+      "cat",
+      "planes",
+      "derailed",
+      "barfire",
+      "nails",
+      "bullseye",
+      "hammer",
+      "stools",
+      "tubes",
+      "neon"
+    ]
+  },
+  {
     "id": "level-one-the-butterfly-effect",
     "title": "Rexy Racer — Level One - The Butterfly Effect",
     "description": "Three laps of a figure of eight. Pick a car, and chase a ghost.",
