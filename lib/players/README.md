@@ -43,7 +43,7 @@ The goal: **any controller, against any controller, on as many devices as possib
 - **Split screen** for 2 players: left half and right half, with a divider.
 - **Pausing:** Esc, Start, alt-tab, the Steam overlay, losing the mouse lock, or the touch ❚❚ button. The pause card
   has Resume, Controls and Quit.
-- **Gamepad menu navigation:** the D-pad or left stick moves, A presses, B goes back, LB/RB scroll. Steam Deck
+- **Gamepad menu navigation:** the D-pad or left stick moves, A (or the player's own fire button) presses, B (or their zoom button) goes back, LB/RB scroll. Rexy Wheels in joystick mode step the highlight with a brisk turn. Steam Deck
   Verified needs this.
 - **Full screen** on Android and iPad when play starts, plus an "Add to Home Screen" tip on iPhone.
 
@@ -171,6 +171,8 @@ Each player's entry from `rp.poll(dt)` has:
 | `pauseInfo()` | — | A line of HTML under "Paused" (e.g. the score). |
 | `quit` | `true` | Set to `false` to hide Quit on the pause card. |
 | `pauseExtra()` | — | Extra buttons in the pause card's button row (`<button class="ghost" data-m="…">`). Their clicks go to `onMenu(m)`. |
+| `onRestart(n)` | — | Shows **↻ Restart** on the pause card. Restart the round in place for `n` players (same mode, same options); the kit has already hidden the card and set the state to play. `rp.restart()` does the same. Leave it out if your game can't reset without reloading: then there's no button. |
+| `restart` | — | `'start'` shows Restart and uses the ordinary start path (`onStart(n)`), for games whose `onStart` resets everything. `false` hides it even with `onRestart`. |
 | `exitButton` | `true` | **← Exit to arcade**, shown only when the game is running inside the Rexy Arcade page. `true` = on the title card and the pause card, `'pause'` = pause card only (for a game with its own title-card exit), `false` = never. |
 | `onExit()` | — | Runs instead of the kit's exit, so a game can tidy up (stop sound, save) first. Finish with `exitToArcade()` (exported) to actually leave. `rp.exit()` does the same as the button; `rp.inArcade` says whether there's an arcade to go back to, for a game's own result cards. |
 | `controlsExtra()` / `onControls(a, btn)` | — | Extra rows in the Controls card (e.g. a Graphics row using `<button class="seg sm" data-a="gfx" data-v="2">`). |

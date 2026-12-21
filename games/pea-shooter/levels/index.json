@@ -1,4 +1,6 @@
 [
   { "id": "ruby", "name": "Ruby's Room" },
-  { "id": "bedroom", "name": "Kevin's Bedroom" }
+  { "id": "bedroom", "name": "Kevin's Bedroom" },
+  { "id": "christmas", "name": "Christmas Eve" },
+  { "id": "mancave", "name": "Ben's Man Cave" }
 ]

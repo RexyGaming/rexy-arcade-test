@@ -255,7 +255,8 @@ import { createPlayers } from './rexy-players.js';   // the Rexy Arcade menu + c
 // =====================================================================
 const GAME_ID = 'santa-slay';           // the arcade game id and leaderboard (never change once scores exist)
 const KEY = 'santaslay';                // every saved setting starts with this (santaslay.controls, santaslay.gfx, santaslay.defend)
-const ROUND = 180;                      // 3 minutes till dawn
+let ROUND = 180;                        // 3 minutes till dawn (4 on Hard: set in onStart)
+const roundFor = d => d === 'hard' ? 240 : 180;
 const GAME_ID_COOP = 'santa-slay-coop'; // the 2-player co-op board: a pair posts one team score here
 const RY = 9;                           // roof ridge height; the sleigh sits on the ridge
 const DECK_Y = RY + 0.15;               // the top of the ridge
@@ -288,6 +289,7 @@ let tipsOn = store.get('tips', '1') !== '0';   // labels & tips (names over naug
 const D = () => DIFF[diff], P = x => Math.round(x * D().pts);
 const ARM_AT = 60;                                   // after the first minute the naughties shoot back
 const SPLAT = { fade: 60, out: 0.9, r: [0.11, 0.18], eye: 0.09, eyeFull: 0.88 };   // eye: the clear spot round the crosshair (of the screen's height), kept clear till 88% of the rest of the middle is gunked   // splats last a minute (fading over the last 8 s); 90% of the middle of your view gunked = game over
+const questN = () => twoP ? 4 : 6;   // presents per quest: 4 each in 2-player
 const QUEST = { n: 6, V: 26, g: 9.82, muzzle: 1.6, thMin: 0.8, thMax: 1.54, windMax: 1.8, tilt: 25, hole: 0.5 };   // the bonus level
 const rnd = (a, b) => a + Math.random() * (b - a);
 const fmtN = n => Math.round(n).toLocaleString('en-GB');
@@ -1363,7 +1365,7 @@ function makeNaughty(kind, power = null) {
 function removeN(N) { scene.remove(N.g); const k = naughties.indexOf(N); if (k >= 0) naughties.splice(k, 1); }
 const clamp01 = x => Math.max(0, Math.min(1, x)), lerp = (a, b, k) => a + (b - a) * k;
 // how far the round has ramped up: runs with the clock, but at 40% speed while a 2-player quest is on, so it's not impossible afterwards
-let rampT = 0; const QUEST_RAMP = 0.4;
+let rampT = 0; const QUEST_RAMP = 0.8;
 const elapsed = () => rampT;
 const azDir = a => new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));   // the way you face at yaw a
 // where the next flying naughty comes from: from in front of you at first, from all round by 2 minutes
@@ -2263,6 +2265,7 @@ function qResult() {
   q.marks[q.marks.length - 1] = f.impact.clone();
   if (r.kind === 'in') {
     q.got++; pl.stats.delivered++;
+    nudge(NEEDLE.steal);   // a delivered present is worth the same as a stolen one, the other way (Rob, 21 Dec)
     const pts = P(PTS.deliver + Math.round(Math.hypot(q.target.x - q.P0.x, q.target.z - q.P0.z) * PTS.deliverPerM));
     q.pts += pts; award(pl, pts, at, `🎄 Delivered to ${q.tag.split(' ')[0]}! +${fmtN(pts)}`, 'big');
     const pal = FW_PALETTES[3], c = q.target;
@@ -2279,7 +2282,7 @@ function qResult() {
 }
 function endQuest() {
   const q = quest;
-  banner(`📬 Delivered ${q.got} of ${QUEST.n}! +${fmtN(q.pts)}`, true); sfx.win();
+  banner(`📬 Delivered ${q.got} of ${questN()}! +${fmtN(q.pts)}`, true); sfx.win();
   q.phase = 'done'; q.rt = 2.6;
 }
 function leaveQuest() {
@@ -2316,7 +2319,7 @@ function updateQuest(dt) {
     if (q.ft >= f.tEnd) { if (f.result.kind === 'in' || f.result.kind === 'wrong') Q_PRESENT.visible = false; qResult(); }
   } else if (q.phase === 'result' || q.phase === 'done') {
     q.rt -= dt;
-    if (q.rt <= 0) { if (q.phase === 'done') leaveQuest(); else if (q.n >= QUEST.n) { Q_PRESENT.visible = false; BEACON.visible = false; endQuest(); } else nextPresent(); }
+    if (q.rt <= 0) { if (q.phase === 'done') leaveQuest(); else if (q.n >= questN()) { Q_PRESENT.visible = false; BEACON.visible = false; endQuest(); } else nextPresent(); }
   }
 }
 // the cameras: behind the cannon while you aim; then out wide to watch the whole flight; then in close for the landing
@@ -2439,11 +2442,11 @@ function drawBriefing(g, W, H, u, cx, cy, Rp, onRight, c, s, t) {
     && field('TARGET', q.tag || '…', on ? '#ffd040' : '#ffb000')
     && field('PRESENT', q.wish ? q.wish.charAt(0).toUpperCase() + q.wish.slice(1) : '…')
     && field('WEAPON', 'Present Launcher 3000')
-    && field('OBJECTIVE', `${QUEST.n} presents down the right chimneys`);
+    && field('OBJECTIVE', `${questN()} presents down the right chimneys`);
   // bottom corner, same side: how it's going
   { const sz = 12 * f * u; let yb = H - pad; g.font = `700 ${sz}px Fredoka,sans-serif`;
     g.fillStyle = '#7dff9a'; g.fillText(`+${fmtN(q.pts)}`, X, yb, Math.max(40 * u, room(yb - sz, yb))); yb -= sz * 1.25;
-    g.fillStyle = '#ffffff'; g.fillText(`Present ${q.n}/${QUEST.n} · ✓ ${q.got}`, X, yb, Math.max(40 * u, room(yb - sz, yb))); }
+    g.fillStyle = '#ffffff'; g.fillText(`Present ${q.n}/${questN()} · ✓ ${q.got}`, X, yb, Math.max(40 * u, room(yb - sz, yb))); }
   // the wind gauge, in the top corner on the other side: turns with the map, and blows about
   { const wr = Math.max(14 * u, Math.min(26 * u, (Math.min(W, H) * 0.06))), wx = onRight ? pad + wr + 6 * u : W - pad - wr - 6 * u, wy = pad + wr + 6 * u,
       W8 = q.wind, dx = Math.cos(W8.a), dz = Math.sin(W8.a), mx = dx * c - dz * s, my = dx * s + dz * c, L = (0.35 + 0.65 * Math.min(1, W8.shown)) * wr;
@@ -2561,7 +2564,7 @@ const rp = createPlayers({
     ['🟢', 'Splat them with your <b>slime cannon</b>. It never runs out.'],
     ['🎁', 'A naughty with a present runs off fast. Slime it for <b>bonus points</b> (the present’s still gone).'],
     ['', BB.replace('bb', 'bb lead') + 'Some naughties carry <b>power-ups</b>: rapid slime, triple slime, or the <b>bauble launcher</b>: 6 firework baubles that blast every naughty nearby. Not too close to the sleigh!'],
-    ['🎚️', 'Every naughty you slime swings the needle to <b>NICE</b>. Every stolen present swings it to <b>NAUGHTY</b>. Get to NICE to <b>save Christmas</b> (big bonus). Hit NAUGHTY and it’s ruined. <b>3 minutes</b> till dawn.'],
+    ['🎚️', 'Every naughty you slime swings the needle to <b>NICE</b>. Every stolen present swings it to <b>NAUGHTY</b>. Get to NICE to <b>save Christmas</b> (big bonus). Hit NAUGHTY and it’s ruined. <b>3 minutes</b> till dawn (<b>4</b> on Hard).'],
     ['🟣', 'After a minute the naughties <b>shoot back</b> with purple slime. Each splat gunks up your view. Get <b>completely slimed</b> and it’s game over! Slime their globs out of the air.'],
     ['🎁', '<b>Bonus:</b> look at the <b>sack of presents</b> for the <b>Present Delivery Quest</b>: lob presents down the town’s chimneys. Mind the wind! In 2-player, you get <b>a sack each</b>, so the quest comes round twice: whoever looks at theirs launches, the other defends you both. Watch out: in 2-player, naughties can <b>snatch presents in mid-air</b>. Clear the sky along the present’s path before you launch!'],
     ['👥', '<b>2-player co-op</b>: two cannons on one sleigh. The minimap’s clock helps: “naughty at 3 o’clock!” You go on the 2-player board as a pair.'],
@@ -2578,6 +2581,7 @@ const rp = createPlayers({
   },
   pauseExtra: () => `<button class="ghost" data-m="tips">${tipsLabel()}</button><button class="ghost" data-m="fs">${fullLabel()}</button><button class="ghost" data-m="home">⌂ Main menu</button>`,
   onStart: n => { audio(); tellBoard(n === 2); startRound(n === 2); },
+  onRestart: n => { audio(); tellBoard(n === 2); startRound(n === 2); },   // ↻ Restart in the pause menu (kit 1.7.0): a fresh round, same mode
   onPause: () => { try { document.exitPointerLock?.(); } catch (e) {} },
   onState: st => { state = st; if (st === 'menu' && intro) { intro = null; document.body.classList.remove('intro'); } },
   controlsExtra: () => `<div class="keys gfxrow"><b>Graphics:</b> ${['auto', '0', '1', '2', '3'].map(v => `<button class="seg sm ${gfxMode === v ? 'on' : ''}" data-a="gfx" data-v="${v}">${v === 'auto' ? 'Auto' + (gfxMode === 'auto' && gfxLvl ? ' (now ' + GFX[gfxLvl].name + ')' : '') : GFX[+v].name}</button>`).join('')}
@@ -2621,7 +2625,7 @@ function clearField() {
 }
 function startRound(two) {
   setMode(two); resetPlayers(); clearField(); resetPile();
-  needle = 0; dialShown = 0; timeLeft = ROUND; rampT = 0; lastBeep = 99; ended = false;
+  ROUND = roundFor(diff); needle = 0; dialShown = 0; timeLeft = ROUND; rampT = 0; lastBeep = 99; ended = false;
   updateHUD(); sfx.jingle();
   intro = { t: 0, hold: 0 }; document.body.classList.add('intro');
 }
@@ -2685,7 +2689,8 @@ function showResults(reason) {
 }
 // ⛶ full screen: inside the arcade, the arcade's own full-screen view; on its own, the page
 const parentDoc = () => { try { return rp.inArcade ? window.parent.document : null; } catch (e) { return null; } };
-const isFull = () => !!(document.fullscreenElement || parentDoc()?.fullscreenElement || parentDoc()?.body.classList.contains('fillscreen'));   /* fillscreen: the arcade's iPhone stand-in */
+const fsEl = d => d && (d.fullscreenElement || d.webkitFullscreenElement);   // older Mac Safari only has the webkit names
+const isFull = () => !!(fsEl(document) || fsEl(parentDoc()) || parentDoc()?.body.classList.contains('fillscreen'));   /* fillscreen: the arcade's iPhone stand-in */
 const fullLabel = () => isFull() ? '⤡ Exit full screen' : '⛶ Full screen';
 // the full-screen key (F unless you change it in 🎮 Controls); Esc still leaves full screen as usual
 let fsKey = store.get('fskey', 'KeyF'), fsWait = false;
@@ -2702,7 +2707,7 @@ addEventListener('keydown', e => {
 function toggleFull() {
   const pd = parentDoc(), btn = pd && pd.getElementById('btnGameFull');
   if (btn) { btn.click(); return; }
-  if (document.fullscreenElement) document.exitFullscreen?.();
+  if (fsEl(document)) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
   else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement);
 }
 

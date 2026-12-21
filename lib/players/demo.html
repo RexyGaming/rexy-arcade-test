@@ -58,6 +58,7 @@ const rp = createPlayers({
   howTo: () => [['🎯', 'Knock <b>every block</b> off the wall.'], ['⏱️', 'Demo of the shared Rexy Arcade 1 / 2 player kit.']],
   pauseInfo: () => players.slice(0, rp.count).map(p => `P${p.i + 1} ${p.score}`).join(' · '),
   onStart: n => { resetBlocks(); players.forEach(p => { p.score = 0; p.yaw = 0; p.pitch = 0.05; }); updateHud(); },
+  restart: 'start',   // onStart resets everything, so ↻ Restart can use it
 });
 const huds = players.map(p => {
   const pane = rp.pane(p.i);
