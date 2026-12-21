@@ -207,6 +207,7 @@ const PEA    = { r: 0.015, speed: 10.0, mass: 0.06, punch: 2.0 };
 const FROZEN = { r: 0.018, speed: 10.5, mass: 0.20, punch: 2.0, g: 0.45 };   // g: frozen peas fly flatter (45% of the drop)
 // ∞ Infinite peas (menu tick box): the pod never empties, for kids who just want to go pea crazy. A run with it on
 // is practice only: it must never be sent to the arcade leaderboard (see scoreCounts()).
+const RESTART_KEY = 'peashooter.restart';
 let infinitePeas = (() => { try { return localStorage.getItem('peashooter.infinite') === '1'; } catch (e) { return false; } })();
 const scoreCounts = () => !infinitePeas;   // the leaderboard (when it's live) only takes runs where this is true
 const FROZEN_BONUS = 5;
@@ -2493,6 +2494,8 @@ const rp = createPlayers(rideKit({
   pauseInfo: () => `${knockedCount} / ${requiredTotal} knocked off · ${active().map(pl => (twoP ? pl.name + ' ' : '') + (infinitePeas ? '∞' : pl.ammo.length) + ' peas').join(' · ')}`,
   quit: false,                                      // as before: Resume or Controls (the desktop app adds its own Quit)
   onStart: n => { audio(); setMode(n === 2); resetPlayers(); updateHUD(); },
+  // ↻ Restart (pause card): a room can't be un-smashed in place, so note the mode, reload the level and start it again straight away
+  onRestart: n => { try { sessionStorage.setItem(RESTART_KEY, JSON.stringify({ n, level: level.id, t: Date.now() })); } catch (e) {} location.reload(); },
   onState: st => { if (state !== 'edit') state = st; },   // the template's menu / play / paused / controls / over
   controlsExtra: () => frostRow() + `<div class="keys gfxrow"><b>Graphics:</b> ${['auto', '0', '1', '2', '3'].map(v => `<button class="seg sm ${gfxMode === v ? 'on' : ''}" data-a="gfx" data-v="${v}">${v === 'auto' ? 'Auto' + (gfxMode === 'auto' && gfxLvl ? ' (now ' + GFX[gfxLvl].name + ')' : '') : GFX[+v].name}</button>`).join('')}
       <br><small>Auto lowers the detail by itself if the game runs slowly.</small></div>`,
@@ -2895,7 +2898,11 @@ const LEVEL_LIST = [{ id: 'kitchen', name: LEVELS[0].name }];
 const okId = id => /^[a-z0-9_][a-z0-9_-]*$/i.test(id || '');   // letters, numbers, - and _ only (no leading _ in real files: GitHub Pages hides those)
 try {
   const r = await fetch('levels/index.json', { cache: 'no-cache' });
-  if (r.ok) for (const l of await r.json()) if (okId(l.id) && l.id !== 'kitchen') LEVEL_LIST.push(l);
+  // "test": true levels (unreleased) only show where the arcade's test mode is on: the test site, a browser that has visited
+  // the live arcade with ?test, or off the arcade (this PC, the desktop app)
+  let testOn = !/github\.io$/.test(location.hostname) || /rexy-arcade-test/.test(location.pathname);
+  try { if (localStorage.getItem('rexyArcade.test') === '1') testOn = true; } catch (e) {}
+  if (r.ok) for (const l of await r.json()) if (okId(l.id) && l.id !== 'kitchen' && (!l.test || testOn)) LEVEL_LIST.push(l);
 } catch (e) { /* no extra levels */ }
 function levelNo() { const i = LEVEL_LIST.findIndex(l => l.id === level.id); return i < 0 ? 'preview' : i + 1; }   // not in levels/index.json yet: a preview (a function, so a menu drawn early, e.g. when a pad connects, can use it)
 // ⛶ full screen. Inside the arcade, the arcade's own full-screen view (its game screen, like its Full screen button);
@@ -2951,6 +2958,15 @@ if (RIDE && !EDIT) await RIDE.setup?.({ ...RX, camera, renderer, canvas, rp, CT,
 if (ISO) { await isoShot(); throw new Error('iso picture only'); }   // nothing else runs: no menu, no game loop
 menu();
 if (arcadeOK()) arcadeBridge();
+// back from ↻ Restart: straight into the same mode (the first click takes the mouse again; sound comes back on any click or key)
+{
+  let r = null; try { r = JSON.parse(sessionStorage.getItem(RESTART_KEY) || 'null'); sessionStorage.removeItem(RESTART_KEY); } catch (e) {}
+  if (r && r.level === level.id && Date.now() - r.t < 60000 && !EDIT) {
+    const wake = () => { audio(); removeEventListener('pointerdown', wake, true); removeEventListener('keydown', wake, true); };
+    addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+    rp.start(r.n === 2 ? 2 : 1);
+  }
+}
 if (PARAMS.has('draft') && !EDIT) {   // playing a draft: a way back to the editor
   const a = document.createElement('a'); a.className = 'drafttag'; a.textContent = '✏️ Playing your draft · back to the editor';
   a.href = '?' + new URLSearchParams({ level: level.id, edit: '' }).toString().replace(/=$/, ''); document.body.appendChild(a);

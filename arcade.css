@@ -179,13 +179,24 @@
   overflow:hidden; aspect-ratio:16/10; position:relative;
 }
 .screen iframe{width:100%; height:100%; border:0; display:block;}
-.screen:fullscreen, .screen:-webkit-full-screen{aspect-ratio:auto; width:100%; height:100%; border-radius:0;}
+/* One prefixed selector a browser does not know throws away the whole rule it
+   is in, so the two spellings get a rule each rather than sharing one. */
+.screen:fullscreen{aspect-ratio:auto; width:100%; height:100%; border-radius:0;}
+.screen:-webkit-full-screen{aspect-ratio:auto; width:100%; height:100%; border-radius:0;}
 /* iPhone: no real full screen, so the game fills the window (body.fillscreen, set by arcade.js) */
 #btnFillExit{display:none;}
 body.fillscreen{overflow:hidden;}
 body.fillscreen .screen{position:fixed; inset:0; z-index:1000; width:100vw; height:100vh; height:100dvh; aspect-ratio:auto; border:0; border-radius:0;}
-body.fillscreen #btnFillExit{display:block; position:absolute; z-index:2; top:calc(8px + env(safe-area-inset-top,0px)); left:calc(8px + env(safe-area-inset-left,0px));
-  width:36px; height:36px; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.5); color:#fff; font-size:16px; line-height:1;}
+/* The way back out, for a mouse. Full screen hides the arcade's own controls,
+   so without this the only way out is the Escape key - and the game now holds
+   Escape to pause without dropping the window, which left nothing to click. */
+.fillx{display:block; position:absolute; z-index:2; top:calc(8px + env(safe-area-inset-top,0px)); left:calc(8px + env(safe-area-inset-left,0px));
+  width:36px; height:36px; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.35); background:rgba(0,0,0,.5); color:#fff; font-size:16px; line-height:1;
+  opacity:.35; transition:opacity .15s;}
+.fillx:hover{opacity:1;}
+body.fillscreen #btnFillExit{display:block; opacity:1;}
+.screen:fullscreen #btnFillExit{display:block;}
+.screen:-webkit-full-screen #btnFillExit{display:block;}
 
 .boardPanel{padding:16px 18px 18px; position:sticky; top:84px;}
 .boardPanel label:first-of-type{margin-top:0;}

@@ -2650,6 +2650,13 @@ rp = createPlayers({
   onStart:startRun,
   onState(st){
     document.body.classList.toggle('hide-cursor', st==='play');
+    // Hand the mouse back the moment we are not driving. A mouse player is
+    // pointer-locked while the race is on, and a locked pointer has no cursor
+    // and sends every click to the canvas - so the pause card is there to be
+    // read and not to be pressed. It used to get away with it because Escape
+    // was the browser's own way out of a pointer lock; now that we hold
+    // Escape to keep full screen, nobody is releasing it but us.
+    if(st!=='play'){ try{ document.exitPointerLock && document.exitPointerLock(); }catch(e){} }
     if(st==='play' && isFull()) PLAY_FULL=true;
     if(st==='menu'||st==='over') PLAY_FULL=false;
     if(st==='menu'||st==='over') endSpectate();

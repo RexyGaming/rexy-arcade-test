@@ -751,6 +751,11 @@ function switchBoard(id) {
 function closeGame() {
   playEnd();
   document.body.classList.remove("fillscreen");
+  // Out of the game, out of full screen too: the frame is what's full screen, and left there (hidden) it sits
+  // over the arcade page and swallows every click (Rob, Chrome on a Mac, 21 Dec).
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    try { const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
   activeGame = null;
   el.frame.src = "about:blank";
   el.viewGame.classList.add("hidden");
@@ -795,7 +800,7 @@ const leaveFull = () => {
   else (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
 };
 $("btnGameFull").onclick = () => { if (!anyFull()) goFull(); else leaveFull(); };
-$("btnFillExit").onclick = () => setFilled(false);
+$("btnFillExit").onclick = () => leaveFull();   // works in both kinds of full screen now
 // Escape is the browser's way out of full screen and the game's way to pause,
 // and ordinarily the first wins: the window is back before any page hears the
 // key. Keyboard lock is the way out of that, and it is meant for exactly this

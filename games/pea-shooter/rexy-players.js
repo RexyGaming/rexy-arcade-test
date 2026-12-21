@@ -14,7 +14,8 @@
 //  See README.md next to this file for how to use it. Copy this file into the game's folder; don't edit the copy.
 //  Fix it here in Rexy Arcade/lib/players/ and copy it again.
 // =====================================================================
-export const KIT_VERSION = '1.7.1';   // 1.7.1: holding Esc (to leave the arcade's full screen) pauses once instead of flicking pause / resume
+export const KIT_VERSION = '1.7.2';   // 1.7.2: a mouse lock refused only because nobody has clicked yet (a game that restarts by reloading) isn't "can't lock": the first click asks again
+                                      // 1.7.1: holding Esc (to leave the arcade's full screen) pauses once instead of flicking pause / resume
                                       // 1.7.0: ↻ Restart on the pause card (opt.onRestart, or opt.restart: 'start'); menus answer each player's own fire / zoom buttons and Rexy Wheels' axes
                                       // 1.6.9: the Controls menu's Gamepad dropdown opens again (a click on it redrew the card)
                                       // 1.6.8: the title card's 🎮 line lists every way to play (Rob's words) instead of P1's current device; opt.controlsLine overrides it
@@ -275,7 +276,9 @@ export function createPlayers(o) {
   function lockPointer() {
     if (mousePlayer() === undefined || mouseLockFailed || !canvas) return;
     if (!canvas.requestPointerLock) { mouseLockFailed = true; return; }   // e.g. iPhone/iPad: fall back to drag-to-aim
-    const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { mouseLockFailed = true; }); } catch (e) { mouseLockFailed = true; } };
+    // refused with no click / key press behind it (the page has just loaded): not a device that can't lock, so the next click asks again
+    const failed = () => { if (!(navigator.userActivation && !navigator.userActivation.isActive)) mouseLockFailed = true; };
+    const plain = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(failed); } catch (e) { failed(); } };
     if (!opt.rawMouse) return plain();
     // raw counts, without the operating system's pointer acceleration (Rexy Wheels feel smoothed otherwise).
     // Not every browser supports it, so fall back to a plain lock.

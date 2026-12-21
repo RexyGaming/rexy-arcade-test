@@ -10,7 +10,16 @@
 <link rel="stylesheet" href="arcade.css">
 </head>
 <body>
-<div style="position:sticky;top:0;z-index:999;background:#ffcf33;color:#222;font:600 13px system-ui,sans-serif;text-align:center;padding:5px 10px">🧪 TEST SITE · not the live Rexy Arcade · <a href="https://rexygaming.github.io/rexy_arcade/" style="color:#222">go to the live arcade</a></div>
+<div id="testStrip" style="position:sticky;top:0;z-index:999;background:#ffcf33;color:#222;font:600 13px system-ui,sans-serif;text-align:center;padding:5px 10px">🧪 TEST SITE <b>v1</b> · 21 Dec 17:59 · not the live Rexy Arcade · <a href="https://rexygaming.github.io/rexy_arcade/" style="color:#222">go to the live arcade</a></div>
+<script>
+(function(){ var mine = 1;
+  function check(){ fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    if (j.v > mine) { var s = document.getElementById('testStrip'); s.style.background = '#ff7a3a';
+      s.innerHTML = '🧪 TEST SITE: <b>v' + j.v + '</b> is out (you have v' + mine + ') · <a href="#" style="color:#222" onclick="location.replace(location.pathname + '?tv=' + Date.now() + location.hash);return false">tap to update</a>'; }
+  }).catch(function(){}); }
+  check(); setInterval(check, 60000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) check(); });
+})();
+</script>
 
 <!-- the header stays dark in light mode: the logo's gold "arcade" washes out on white -->
 <header class="topbar theme-dark">
@@ -115,7 +124,7 @@
   <div class="gameLayout">
     <div class="screen" id="screen">
       <iframe id="gameFrame" title="game" allow="pointer-lock; fullscreen; gamepad"></iframe>
-      <button id="btnFillExit" aria-label="Leave full screen">✕</button>
+      <button id="btnFillExit" class="fillx" aria-label="Leave full screen" title="Leave full screen">✕</button>
     </div>
 
     <aside class="card boardPanel">
