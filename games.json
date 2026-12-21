@@ -4,7 +4,7 @@
     "title": "Rexy Racer — Figure Eight",
     "description": "Go figure.",
     "thumb": "art/figure-eight.png",
-    "url": "games/racer/index.html?level=figure-eight&tv=1",
+    "url": "games/racer/index.html?level=figure-eight&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -23,7 +23,7 @@
     "title": "Rexy Racer — Five-Point Star",
     "description": "Be the star you've always wanted to be.",
     "thumb": "art/five-point-star.png",
-    "url": "games/racer/index.html?level=five-point-star&tv=1",
+    "url": "games/racer/index.html?level=five-point-star&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -42,7 +42,7 @@
     "title": "Rexy Racer — Cloud",
     "description": "This cloud has no silver lining. ",
     "thumb": "art/cloud.png",
-    "url": "games/racer/index.html?level=cloud&tv=1",
+    "url": "games/racer/index.html?level=cloud&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -62,7 +62,7 @@
     "description": "Steady-hand time trial. Follow the track, don't touch the walls.",
     "credit": "Original Unreal game by Koen Ebeling",
     "thumb": "art/rexy-racer-aco.png",
-    "url": "games/racer/index.html?level=rexy-racer-aco&tv=1",
+    "url": "games/racer/index.html?level=rexy-racer-aco&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -82,7 +82,7 @@
     "description": "Trace the Rexy maze end to end. Same rules, tighter turns, dead ends to avoid.",
     "credit": "Maze from the Rexy Gaming logo",
     "thumb": "art/rexy-logo.png",
-    "url": "games/racer/index.html?level=rexy-logo&tv=1",
+    "url": "games/racer/index.html?level=rexy-logo&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -101,7 +101,7 @@
     "title": "Rexy Racer — Tiny Tape Logo",
     "description": "The tape might be tiny, but the level is not! ",
     "thumb": "art/tiny-tape-logo.png",
-    "url": "games/racer/index.html?level=tiny-tape-logo&tv=1",
+    "url": "games/racer/index.html?level=tiny-tape-logo&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -120,7 +120,7 @@
     "title": "Pea Shooter — Monday Morning",
     "description": "Knock everything off the kitchen worktops before the clock runs out. Mind the microwave.",
     "thumb": "art/pea-shooter-kitchen.webp",
-    "url": "games/pea-shooter/index.html?tv=1",
+    "url": "games/pea-shooter/index.html?tv=2",
     "inputs": [
       "mouse",
       "gamepad",
@@ -150,7 +150,7 @@
     "title": "Pea Shooter — Ruby's Room",
     "description": "A six-year-old's bedroom: dolls on every wall, a doll's house to shoot open and a space hopper with a mind of its own.",
     "thumb": "art/pea-shooter-ruby.webp",
-    "url": "games/pea-shooter/index.html?level=ruby&tv=1",
+    "url": "games/pea-shooter/index.html?level=ruby&tv=2",
     "inputs": [
       "mouse",
       "gamepad",
@@ -193,7 +193,7 @@
     "title": "Pea Shooter — Kevin's Bedroom",
     "description": "A neon-lit gamer den. Clear the shelves, the desk and the bed, if you can see them in the dark.",
     "thumb": "art/pea-shooter-bedroom.webp",
-    "url": "games/pea-shooter/index.html?level=bedroom&tv=1",
+    "url": "games/pea-shooter/index.html?level=bedroom&tv=2",
     "inputs": [
       "mouse",
       "gamepad",
@@ -229,7 +229,7 @@
     "title": "Pea Shooter — Christmas Eve",
     "description": "The front room on Christmas Eve: a roaring fire, stockings, a tree and a giant inflatable Santa. Ruin Christmas, if you can.",
     "thumb": "art/pea-shooter-christmas.webp",
-    "url": "games/pea-shooter/index.html?level=christmas&tv=1",
+    "url": "games/pea-shooter/index.html?level=christmas&tv=2",
     "inputs": [
       "mouse",
       "gamepad",
@@ -267,7 +267,7 @@
     "title": "Pea Shooter — Ben's Man Cave",
     "description": "A workshop with a bar in the corner: a train round the walls, planes on strings, a table saw and a tub of nails. Mind the dartboard.",
     "thumb": "art/pea-shooter-mancave.webp",
-    "url": "games/pea-shooter/index.html?level=mancave&tv=1",
+    "url": "games/pea-shooter/index.html?level=mancave&tv=2",
     "inputs": [
       "mouse",
       "gamepad",
@@ -300,7 +300,7 @@
     "title": "Rexy Racer — Level One - The Butterfly Effect",
     "description": "Three laps of a figure of eight. Pick a car, and chase a ghost.",
     "thumb": "art/level-one-the-butterfly-effect.png",
-    "url": "games/racer/index.html?level=level-one-the-butterfly-effect&tv=1",
+    "url": "games/racer/index.html?level=level-one-the-butterfly-effect&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse"
@@ -323,7 +323,7 @@
     "title": "Santa Slays · Easy",
     "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. Fewer, slower naughties.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?diff=easy&tv=1",
+    "url": "games/santa-slay/index.html?diff=easy&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",
@@ -342,7 +342,7 @@
     "title": "Santa Slays",
     "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. Pick Easy, Normal or Hard in the game: each has its own board.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?tv=1",
+    "url": "games/santa-slay/index.html?tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",
@@ -360,7 +360,7 @@
     "title": "Santa Slays · Hard",
     "description": "Santa’s sleigh has crash-landed on a roof. Defend his pile of presents from the naughties with a big green slime cannon and firework baubles. More naughties, faster, and they shoot back sooner.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?diff=hard&tv=1",
+    "url": "games/santa-slay/index.html?diff=hard&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",
@@ -379,7 +379,7 @@
     "title": "Santa Slays · 2-player co-op · Easy",
     "description": "Team up: two slime cannons on Santa’s sleigh, one team score. Fewer, slower naughties.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?coop&diff=easy&tv=1",
+    "url": "games/santa-slay/index.html?coop&diff=easy&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",
@@ -412,7 +412,7 @@
     "title": "Santa Slays · 2-player co-op",
     "description": "Team up: two slime cannons on Santa’s sleigh, one team score. Pick Easy, Normal or Hard in the game: each has its own board.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?coop&tv=1",
+    "url": "games/santa-slay/index.html?coop&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",
@@ -444,7 +444,7 @@
     "title": "Santa Slays · 2-player co-op · Hard",
     "description": "Team up: two slime cannons on Santa’s sleigh, one team score. More naughties, faster, and they shoot back sooner.",
     "thumb": "art/santa-slay.webp",
-    "url": "games/santa-slay/index.html?coop&diff=hard&tv=1",
+    "url": "games/santa-slay/index.html?coop&diff=hard&tv=2",
     "inputs": [
       "rexy_wheels",
       "mouse",

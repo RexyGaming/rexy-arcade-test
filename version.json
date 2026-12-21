@@ -1,5 +1,5 @@
 {
- "v": 1,
- "when": "21 Dec 17:59",
- "what": "Version numbers on the test arcade; Pea Shooter Restart in the pause menu"
+ "v": 2,
+ "when": "21 Dec 18:01",
+ "what": "Test arcade: fix the update check in the version strip"
 }

@@ -10,12 +10,13 @@
 <link rel="stylesheet" href="arcade.css">
 </head>
 <body>
-<div id="testStrip" style="position:sticky;top:0;z-index:999;background:#ffcf33;color:#222;font:600 13px system-ui,sans-serif;text-align:center;padding:5px 10px">🧪 TEST SITE <b>v1</b> · 21 Dec 17:59 · not the live Rexy Arcade · <a href="https://rexygaming.github.io/rexy_arcade/" style="color:#222">go to the live arcade</a></div>
+<div id="testStrip" style="position:sticky;top:0;z-index:999;background:#ffcf33;color:#222;font:600 13px system-ui,sans-serif;text-align:center;padding:5px 10px">🧪 TEST SITE <b>v2</b> · 21 Dec 18:01 · not the live Rexy Arcade · <a href="https://rexygaming.github.io/rexy_arcade/" style="color:#222">go to the live arcade</a></div>
 <script>
-(function(){ var mine = 1;
+(function(){ var mine = 2;
   function check(){ fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (j.v > mine) { var s = document.getElementById('testStrip'); s.style.background = '#ff7a3a';
-      s.innerHTML = '🧪 TEST SITE: <b>v' + j.v + '</b> is out (you have v' + mine + ') · <a href="#" style="color:#222" onclick="location.replace(location.pathname + '?tv=' + Date.now() + location.hash);return false">tap to update</a>'; }
+      s.innerHTML = '🧪 TEST SITE: <b>v' + j.v + '</b> is out (you have v' + mine + ') · <a href="#" id="testUpd" style="color:#222">tap to update</a>';
+      document.getElementById('testUpd').addEventListener('click', function(e){ e.preventDefault(); location.replace(location.pathname + '?tv=' + Date.now() + location.hash); }); }
   }).catch(function(){}); }
   check(); setInterval(check, 60000); document.addEventListener('visibilitychange', function(){ if (!document.hidden) check(); });
 })();
